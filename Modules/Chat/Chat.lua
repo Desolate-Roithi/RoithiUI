@@ -341,6 +341,114 @@ local function IsChannelNoticeMessage(text, eventArgs)
     return false
 end
 
+local parsedQuestCache = {}
+local parsedQuestCacheCount = 0
+local MAX_PARSED_QUESTS = 500
+
+local function CacheParsedQuest(questID, levelTag, cleanTitle)
+    if not questID or not cleanTitle then return end
+    if not parsedQuestCache[questID] then
+        parsedQuestCacheCount = parsedQuestCacheCount + 1
+        if parsedQuestCacheCount > MAX_PARSED_QUESTS then
+            if _G.wipe then
+                _G.wipe(parsedQuestCache)
+            else
+                parsedQuestCache = {}
+            end
+            parsedQuestCacheCount = 1
+        end
+    end
+    parsedQuestCache[questID] = { title = cleanTitle, level = levelTag }
+end
+
+local function IsValidQuestieLevelTag(levelTag)
+    if type(levelTag) ~= "string" or levelTag == "" or #levelTag > 6 then return false end
+    return levelTag:match("^%d+[%+%a]*$") ~= nil or levelTag:match("^%?+$") ~= nil
+end
+
+local function BuildQuestHyperlink(levelTag, title, questIDStr)
+    if not IsValidQuestieLevelTag(levelTag) then return nil end
+    local questID = tonumber(questIDStr)
+    local cleanTitle = type(title) == "string" and title:match("^%s*(.-)%s*$") or nil
+    if not questID or questID <= 0 or not cleanTitle or cleanTitle == "" then
+        return nil
+    end
+
+    CacheParsedQuest(questID, levelTag, cleanTitle)
+
+    if type(_G.GetQuestLink) == "function" then
+        local ok, nativeLink = ns.Utils.SafeCall(_G.GetQuestLink, questID)
+        if ok and type(nativeLink) == "string" and nativeLink:find("|Hquest:", 1, true) then
+            return nativeLink
+        end
+    end
+
+    local questLog = _G.C_QuestLog
+    if questLog and type(questLog.RequestLoadQuestByID) == "function" then
+        ns.Utils.SafeCall(questLog.RequestLoadQuestByID, questID)
+    end
+
+    local levelNum = tonumber(levelTag:match("^(%d+)")) or 0
+    local colorHex = "|cffffff00"
+    if levelNum > 0 and type(_G.GetQuestDifficultyColor) == "function" then
+        local okCol, col = ns.Utils.SafeCall(_G.GetQuestDifficultyColor, levelNum)
+        if okCol and type(col) == "table" and type(col.r) == "number" and type(col.g) == "number" and type(col.b) == "number" then
+            colorHex = string.format("|cff%02x%02x%02x",
+                math.floor(math.max(0, math.min(1, col.r)) * 255 + 0.5),
+                math.floor(math.max(0, math.min(1, col.g)) * 255 + 0.5),
+                math.floor(math.max(0, math.min(1, col.b)) * 255 + 0.5))
+        end
+    end
+
+    local displayText = string.format("[%s] %s", levelTag, cleanTitle)
+    return string.format("%s|Hquest:%d:%d|h[%s]|h|r", colorHex, questID, levelNum, displayText)
+end
+
+local function TransformQuestieSegment(segment)
+    local out = segment:gsub("%[%[([^%]|]+)%]%s+([^%|%[%]]+)%s+%((%d+)%)%]", BuildQuestHyperlink)
+    if out:find("%[%(") then
+        out = out:gsub("%[%(([^%)|]+)%)%s+([^%|%[%]]+)%s+%((%d+)%)%]", BuildQuestHyperlink)
+    end
+    return out
+end
+
+function ChatMod:ParseQuestieLinks(text)
+    if not text or IsSecretString(text) or type(text) ~= "string" then return text end
+    if not text:find("[", 1, true) or not text:find("(", 1, true) then return text end
+    if not (text:find("[[", 1, true) or text:find("[(", 1, true)) then return text end
+
+    if not text:find("|H", 1, true) then
+        return TransformQuestieSegment(text)
+    end
+
+    local parts = {}
+    local pos = 1
+    local len = #text
+    while pos <= len do
+        local hStart = text:find("|H", pos, true)
+        if not hStart then
+            parts[#parts + 1] = TransformQuestieSegment(text:sub(pos))
+            break
+        end
+        if hStart > pos then
+            parts[#parts + 1] = TransformQuestieSegment(text:sub(pos, hStart - 1))
+        end
+        local _, hFirstEnd = text:find("|h", hStart + 2, true)
+        local hSecondEnd = nil
+        if hFirstEnd then
+            local _, endPos = text:find("|h", hFirstEnd + 1, true)
+            hSecondEnd = endPos
+        end
+        if not hSecondEnd then
+            parts[#parts + 1] = text:sub(hStart)
+            break
+        end
+        parts[#parts + 1] = text:sub(hStart, hSecondEnd)
+        pos = hSecondEnd + 1
+    end
+    return table.concat(parts)
+end
+
 function ChatMod:FormatChatMessageText(text, eventArgs)
     if not text or IsSecretString(text) or type(text) ~= "string" or text == "" then return text end
     local out = text
@@ -425,6 +533,11 @@ function ChatMod:FormatChatMessageText(text, eventArgs)
         end
     end
 
+    -- 3. Unlinked Questie quest text -> clickable native quest link
+    if not self.db or self.db.linkQuestieQuests ~= false then
+        out = self:ParseQuestieLinks(out)
+    end
+
     return out
 end
 
@@ -465,6 +578,111 @@ local function ShortenChannelFilter(frame, event, msg, sender, ...)
     -- CRITICAL: sender must be included in the return or all positional args shift
     -- left by one, landing the GUID in lineID position and crashing IsChatLineCensored.
     return false, msg, sender, ...
+end
+
+local activeFallbackQuestLink = nil
+local closedFallbackQuestLink = nil
+local hookedFallbackTooltips = setmetatable({}, { __mode = "k" })
+
+function ChatMod:HandleQuestItemRefFallback(link, text)
+    if not link or IsSecretString(link) or type(link) ~= "string" then return end
+    local questIDStr, levelStr = link:match("^quest:(%d+):?(%-?%d*)")
+    if not questIDStr then return end
+    if _G.IsModifiedClick and _G.IsModifiedClick() then return end
+    if self.db and (self.db.enabled == false or self.db.linkQuestieQuests == false) then return end
+
+    local tip = _G.ItemRefTooltip
+    if not tip then return end
+
+    if tip.HookScript and not hookedFallbackTooltips[tip] then
+        hookedFallbackTooltips[tip] = true
+        tip:HookScript("OnHide", function()
+            if activeFallbackQuestLink then
+                closedFallbackQuestLink = activeFallbackQuestLink
+                activeFallbackQuestLink = nil
+                if _G.C_Timer and _G.C_Timer.After then
+                    _G.C_Timer.After(0, function()
+                        closedFallbackQuestLink = nil
+                    end)
+                end
+            end
+        end)
+    end
+
+    -- Respect toggle-close click when the user clicks the currently-open fallback quest link
+    if closedFallbackQuestLink == link then
+        closedFallbackQuestLink = nil
+        return
+    end
+    closedFallbackQuestLink = nil
+
+    if activeFallbackQuestLink == link and tip.IsShown and tip:IsShown() then
+        activeFallbackQuestLink = nil
+        if tip.Hide then tip:Hide() end
+        return
+    end
+
+    -- Never interfere when Blizzard natively resolved (opened or toggle-closed) this quest link
+    local tooltipInfo = _G.C_TooltipInfo
+    if tooltipInfo and type(tooltipInfo.GetHyperlink) == "function" then
+        local okData, nativeData = ns.Utils.SafeCall(tooltipInfo.GetHyperlink, link)
+        if okData and nativeData ~= nil then
+            activeFallbackQuestLink = nil
+            return
+        end
+    end
+
+    local isShown = tip.IsShown and tip:IsShown()
+    local numLines = tip.NumLines and tip:NumLines() or 0
+    if isShown and numLines > 0 then return end
+
+    local questID = tonumber(questIDStr)
+    if not questID or questID <= 0 then return end
+
+    local questLog = _G.C_QuestLog
+    if questLog and type(questLog.RequestLoadQuestByID) == "function" then
+        ns.Utils.SafeCall(questLog.RequestLoadQuestByID, questID)
+    end
+
+    local cached = parsedQuestCache[questID]
+    local displayTitle = nil
+    if questLog and type(questLog.GetTitleForQuestID) == "function" then
+        local okTitle, liveTitle = ns.Utils.SafeCall(questLog.GetTitleForQuestID, questID)
+        if okTitle and type(liveTitle) == "string" and not IsSecretString(liveTitle) and liveTitle ~= "" then
+            displayTitle = liveTitle
+        end
+    end
+    if not displayTitle and cached and cached.title then
+        displayTitle = cached.title
+    end
+    if not displayTitle and text and not IsSecretString(text) and type(text) == "string" then
+        local rawLabel = text:match("|Hquest:" .. questIDStr .. ":[^|]*|h%[(.-)%]|h")
+            or text:match("|Hquest:" .. questIDStr .. ":[^|]*|h(.-)|h")
+        if rawLabel and rawLabel ~= "" then
+            local stripped = rawLabel:match("^%[[^%]]+%]%s*(.+)$")
+            displayTitle = stripped or rawLabel
+        end
+    end
+    displayTitle = displayTitle or (string.format("%s #%d", _G.QUESTS_LABEL or "Quest", questID))
+
+    local levelTag = (cached and cached.level) or (levelStr and levelStr ~= "" and tonumber(levelStr) and tonumber(levelStr) > 0 and levelStr) or nil
+
+    if not (tip.IsShown and tip:IsShown()) and tip.SetOwner and _G.UIParent then
+        tip:SetOwner(_G.UIParent, "ANCHOR_PRESERVE")
+    end
+    if tip.ClearLines and tip.AddLine and tip.Show then
+        activeFallbackQuestLink = link
+        tip:ClearLines()
+        tip:AddLine(displayTitle, 1, 0.82, 0, true)
+        if levelTag and tip.AddDoubleLine then
+            tip:AddDoubleLine((_G.LEVEL or "Level") .. " " .. levelTag, "ID: " .. questID, 0.8, 0.8, 0.8, 0.6, 0.6, 0.6)
+        elseif levelTag then
+            tip:AddLine((_G.LEVEL or "Level") .. " " .. levelTag .. " (ID: " .. questID .. ")", 0.8, 0.8, 0.8)
+        else
+            tip:AddLine("ID: " .. questID, 0.6, 0.6, 0.6)
+        end
+        tip:Show()
+    end
 end
 
 function ChatMod:OnInitialize()
@@ -511,13 +729,16 @@ function ChatMod:OnInitialize()
     end
 
     if not self.urlHooked and hooksecurefunc then
-        hooksecurefunc("SetItemRef", function(link)
-            if link and type(link) == "string" and link:sub(1, 4) == "url:" then
+        hooksecurefunc("SetItemRef", function(link, text)
+            if not link or IsSecretString(link) or type(link) ~= "string" then return end
+            if link:sub(1, 4) == "url:" then
                 local url = link:sub(5)
                 if _G.StaticPopup_Show then
                     _G.StaticPopup_Show("ROITHI_CHAT_COPY_URL", url, nil, url)
                 end
+                return
             end
+            ChatMod:HandleQuestItemRefFallback(link, text)
         end)
         self.urlHooked = true
     end

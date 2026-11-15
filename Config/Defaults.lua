@@ -54,6 +54,7 @@ if loadfile then
         "Castbar",
         "Actionbars",
         "Bags",
+        "Bank",
         "Chat",
         "CooldownManager",
         "EncounterBar",

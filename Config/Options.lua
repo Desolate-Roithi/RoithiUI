@@ -256,6 +256,7 @@ local function GetOptions()
                 args = {
                     minimap = rawOptions.args.minimap,
                     bags = rawOptions.args.bags,
+                    bank = rawOptions.args.bank,
                     menu = rawOptions.args.menu,
                     chat = rawOptions.args.chat,
                     objectives = rawOptions.args.objectives,

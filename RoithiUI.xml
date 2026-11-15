@@ -30,7 +30,9 @@
     <Include file="Modules/Minimap/Minimap.xml"/>
     <Include file="Modules/Actionbars/Actionbars.xml"/>
     <Include file="Modules/Menu/Menu.xml"/>
+    <Include file="Modules/InventoryShared/InventoryShared.xml"/>
     <Include file="Modules/Bags/Bags.xml"/>
+    <Include file="Modules/Bank/Bank.xml"/>
     <Include file="Modules/Totems/Totems.xml"/>
     <Include file="Modules/CooldownManager/CooldownManager.xml"/>
     <Include file="Modules/SwingTimer/SwingTimer.xml"/>

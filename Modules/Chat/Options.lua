@@ -102,6 +102,16 @@ function ChatMod:GetOptions()
                             self.db.linkURLs = val
                         end,
                     },
+                    linkQuestieQuests = {
+                        type = "toggle",
+                        name = L["Parse Questie Quest Links"] or "Parse Questie Quest Links",
+                        desc = L["Convert unlinked Questie chat text (e.g. [[46] Quest Name (1234)]) into clickable WoW quest links."] or "Convert unlinked Questie chat text (e.g. [[46] Quest Name (1234)]) into clickable WoW quest links.",
+                        order = 15,
+                        get = function() return self.db.linkQuestieQuests ~= false end,
+                        set = function(_, val)
+                            self.db.linkQuestieQuests = val
+                        end,
+                    },
                     headerIcons = {
                         type = "header",
                         name = L["Player Icons"] or "Player Icons",

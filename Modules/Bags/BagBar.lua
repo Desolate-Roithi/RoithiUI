@@ -838,9 +838,10 @@ function BagsMod:UpdateBagBarLayout()
         end
     end
 
-    -- 4. Reagent Bag (Retail/Forever)
+    -- 4. Reagent Bag (Retail only; Forever Camelot exposes the frame globally with 0 slots)
+    local hasReagentBag = ns.InventoryShared and ns.InventoryShared.SupportsReagentBag and ns.InventoryShared.SupportsReagentBag()
     local reagentBag = _G.CharacterReagentBag0Slot
-    if reagentBag then
+    if reagentBag and hasReagentBag then
         if isExpanded then
             if not self.reagentSeparator and self.bagBarFrame then
                 local sep = self.bagBarFrame:CreateTexture(nil, "OVERLAY")
@@ -881,6 +882,9 @@ function BagsMod:UpdateBagBarLayout()
             if reagentBag.Hide then reagentBag:Hide() end
         end
     else
+        if reagentBag and reagentBag.Hide then
+            reagentBag:Hide()
+        end
         if self.reagentSeparator and self.reagentSeparator.Hide then
             self.reagentSeparator:Hide()
         end

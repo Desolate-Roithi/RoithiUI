@@ -1942,7 +1942,7 @@ function MinimapMod:UpdateLandingVisibility()
     for _, landing in ipairs(landings) do
         if landing then
             if show then
-                if landing.RefreshButton then
+                if landing.RefreshButton and (landing ~= _G.ExpansionLandingPageMinimapButton or _G.ExpansionLandingPage ~= nil) then
                     ns.Utils.SafeCall(landing.RefreshButton, landing, true)
                 end
                 local canShow = true
@@ -2002,7 +2002,7 @@ function MinimapMod:UpdateFolioVisibility()
     end
     if folio and _G.PlumberLandingPageMinimapButton then
         if show and isFolioMode then
-            if folio.RefreshButton then
+            if folio.RefreshButton and _G.ExpansionLandingPage ~= nil then
                 ns.Utils.SafeCall(folio.RefreshButton, folio, true)
             end
             local canShowFolio = (not folio.RefreshButton) or (folio.IsShown and folio:IsShown()) or (folio.isShown == true) or (folio.title ~= nil and folio.title ~= "")

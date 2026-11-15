@@ -1,0 +1,6 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="Defaults.lua"/>
+    <Script file="Bank.lua"/>
+    <Script file="GuildBank.lua"/>
+    <Script file="Options.lua"/>
+</Ui>

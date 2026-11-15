@@ -22,6 +22,7 @@ local defaultSettings = {
     height = 215,
     hideBlizzardChrome = true,
     includeEditBoxInBackground = true,
+    linkQuestieQuests = true,
     linkURLs = true,
     point = "BOTTOMLEFT",
     shortenChannels = true,

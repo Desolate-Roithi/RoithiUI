@@ -226,7 +226,7 @@ function Totems:HookQuickKeybindFrame()
         end, self)
     end
 
-    if not _G.QuickKeybindFrame or self.quickKeybindHooked then return end
+    if not _G.QuickKeybindFrame or not _G.QuickKeybindFrame.HookScript or self.quickKeybindHooked then return end
     self.quickKeybindHooked = true
 
     _G.QuickKeybindFrame:HookScript("OnShow", function()

@@ -4,32 +4,17 @@ local RoithiUI = _G.RoithiUI
 local BagsMod = RoithiUI:GetModule("Bags")
 local L = LibStub("AceLocale-3.0"):GetLocale("RoithiUI")
 
-local QUALITY_COLORS = {
-    [0] = { r = 0.62, g = 0.62, b = 0.62 }, -- Poor
-    [1] = { r = 0.3, g = 0.3, b = 0.3 },    -- Common
-    [2] = { r = 0.12, g = 1.0, b = 0.0 },   -- Uncommon
-    [3] = { r = 0.0, g = 0.44, b = 0.87 },  -- Rare
-    [4] = { r = 0.64, g = 0.21, b = 0.93 }, -- Epic
-    [5] = { r = 1.0, g = 0.5, b = 0.0 },    -- Legendary
-    [6] = { r = 0.9, g = 0.8, b = 0.5 },    -- Artifact
-    [7] = { r = 0.0, g = 0.8, b = 1.0 },    -- Heirloom
-}
+local Shared = ns.InventoryShared or {}
+local QUALITY_COLORS = Shared.QUALITY_COLORS or {}
 
 local function FormatNumberWithDots(amount)
-    local formatted = tostring(amount or 0)
-    local k
-    repeat
-        formatted, k = string.gsub(formatted, "^(-?%d+)(%d%d%d)", "%1.%2")
-    until k == 0
-    return formatted
+    return Shared.FormatNumberWithDots and Shared.FormatNumberWithDots(amount) or tostring(amount or 0)
 end
 BagsMod.FormatNumberWithDots = FormatNumberWithDots
-
 
 local reagentQualityCache = {}
 local cosmeticItemCache = {}
 local transmogKnownCache = {}
-local itemHasUseCache = {}
 local staticItemMetaCache = {}
 local pendingItemDataIDs = {}
 local slotDataCache = {}
@@ -124,7 +109,7 @@ function BagsMod:ClearReagentQualityCache()
     WipeTable(reagentQualityCache)
     WipeTable(cosmeticItemCache)
     WipeTable(transmogKnownCache)
-    WipeTable(itemHasUseCache)
+    if Shared.ClearAllCaches then Shared.ClearAllCaches() end
     WipeTable(staticItemMetaCache)
     WipeTable(pendingItemDataIDs)
     WipeTable(slotDataCache)
@@ -143,23 +128,7 @@ local function HasCachedQuestItem()
 end
 
 local function ItemCanHaveCooldown(itemID)
-    if not itemID then return false end
-    local cached = itemHasUseCache[itemID]
-    if cached ~= nil then
-        return cached
-    end
-    local hasUse
-    if _G.C_Item and _G.C_Item.GetItemSpell then
-        local spellName, spellID = _G.C_Item.GetItemSpell(itemID)
-        hasUse = (spellName ~= nil) or (spellID ~= nil)
-    elseif _G.GetItemSpell then
-        local spellName, spellID = _G.GetItemSpell(itemID)
-        hasUse = (spellName ~= nil) or (spellID ~= nil)
-    else
-        return true
-    end
-    itemHasUseCache[itemID] = hasUse
-    return hasUse
+    return Shared.ItemCanHaveCooldown and Shared.ItemCanHaveCooldown(itemID) or false
 end
 
 function BagsMod:GetReagentQualityAtlas(itemID, link)
@@ -599,13 +568,17 @@ function BagsMod:GetScannableBags()
         bags[#bags + 1] = b
     end
 
-    local reagentBagID = (_G.Enum and _G.Enum.BagIndex and _G.Enum.BagIndex.ReagentBag) or 5
-    local hasReagent = false
-    for _, b in ipairs(bags) do
-        if b == reagentBagID then hasReagent = true break end
-    end
-    if not hasReagent and self:GetNumBagSlots(reagentBagID) > 0 then
-        bags[#bags + 1] = reagentBagID
+    local supportsReagent = (ns.InventoryShared and ns.InventoryShared.SupportsReagentBag and ns.InventoryShared.SupportsReagentBag())
+        or ((_G.NUM_REAGENTBAG_SLOTS ~= nil and _G.NUM_REAGENTBAG_SLOTS > 0) or (_G.NUM_REAGENTBAG_SLOTS == nil and IsRetailClient()))
+    if supportsReagent then
+        local reagentBagID = (_G.Enum and _G.Enum.BagIndex and _G.Enum.BagIndex.ReagentBag) or 5
+        local hasReagent = false
+        for _, b in ipairs(bags) do
+            if b == reagentBagID then hasReagent = true break end
+        end
+        if not hasReagent and self:GetNumBagSlots(reagentBagID) > 0 then
+            bags[#bags + 1] = reagentBagID
+        end
     end
 
     -- Classic Keyring support
@@ -1602,17 +1575,8 @@ function BagsMod:CreateMainBagFrame()
 end
 
 function BagsMod:ApplyFont(fontString, defaultSize, customSizeKey, defaultOutline, customFontKey, customOutlineKey)
-    if not fontString then return end
-    local fontFace = (self.db and customFontKey and self.db[customFontKey]) or (self.db and self.db.font) or "Friz Quadrata TT"
-    local outline = (self.db and customOutlineKey and self.db[customOutlineKey]) or (self.db and self.db.fontOutline) or defaultOutline or "OUTLINE"
-    local size = (self.db and customSizeKey and self.db[customSizeKey]) or defaultSize or 12
-    local showShadow = self.db and self.db.showFontShadow == true
-    local utils = ns.Utils or (_G.RoithiUI and _G.RoithiUI.Utils)
-    if utils and utils.ApplyTypography then
-        utils.ApplyTypography(fontString, fontFace, size, outline, showShadow, "Friz Quadrata TT")
-    end
-    if fontString.IsObjectType and fontString:IsObjectType("FontString") and fontString.SetDrawLayer then
-        fontString:SetDrawLayer("OVERLAY", 7)
+    if ns.InventoryShared and ns.InventoryShared.ApplyFont then
+        return ns.InventoryShared.ApplyFont(self, fontString, defaultSize, customSizeKey, defaultOutline, customFontKey, customOutlineKey)
     end
 end
 
@@ -2329,11 +2293,13 @@ function BagsMod:CreateCategoryButtons()
                 _G.GameTooltip:AddLine("|cffff4444<" .. L["Right-Click for Options / Delete"] .. ">|r", 0.9, 0.4, 0.4)
                 _G.GameTooltip:Show()
             elseif (cat.id == "GEAR" or cat.id == "REAGENTS") and _G.GameTooltip then
+                local subList = (Shared.GetSubFiltersForCategory and Shared.GetSubFiltersForCategory(cat.id))
+                             or ((cat.id == "GEAR" and self.GEAR_SUB_FILTERS) or self.REAGENT_SUB_FILTERS)
+                if not subList or #subList <= 1 then return end
                 local activeSub = (cat.id == "GEAR" and (self.activeGearSubFilter or "ALL"))
                                or (cat.id == "REAGENTS" and (self.activeReagentSubFilter or "ALL"))
-                local subList = (cat.id == "GEAR" and self.GEAR_SUB_FILTERS) or self.REAGENT_SUB_FILTERS
                 local subDisplayName = activeSub
-                for _, s in ipairs(subList or {}) do
+                for _, s in ipairs(subList) do
                     if s.id == activeSub then
                         subDisplayName = s.name
                         break
@@ -2450,8 +2416,9 @@ end
 
 function BagsMod:OpenSubFilterDropdown(owner, catID)
     if not _G.MenuUtil or not _G.MenuUtil.CreateContextMenu then return end
-    local subList = (catID == "GEAR" and self.GEAR_SUB_FILTERS) or (catID == "REAGENTS" and self.REAGENT_SUB_FILTERS)
-    if not subList then return end
+    local subList = (Shared.GetSubFiltersForCategory and Shared.GetSubFiltersForCategory(catID))
+                 or ((catID == "GEAR" and self.GEAR_SUB_FILTERS) or (catID == "REAGENTS" and self.REAGENT_SUB_FILTERS))
+    if not subList or #subList <= 1 then return end
 
     _G.MenuUtil.CreateContextMenu(owner, function(_, rootDescription)
         local title = (catID == "GEAR" and (L["Gear Sub-Filters"] or "Gear Sub-Filters"))
@@ -3784,7 +3751,9 @@ function BagsMod:UpdateInventory(skipBagRescan)
     local freeSlots = 0
     local activeCat = self.db.activeCategory or "ALL"
 
-    local reagentBagID = (_G.Enum and _G.Enum.BagIndex and _G.Enum.BagIndex.ReagentBag) or 5
+    local supportsReagent = (ns.InventoryShared and ns.InventoryShared.SupportsReagentBag and ns.InventoryShared.SupportsReagentBag())
+        or ((_G.NUM_REAGENTBAG_SLOTS ~= nil and _G.NUM_REAGENTBAG_SLOTS > 0) or (_G.NUM_REAGENTBAG_SLOTS == nil and IsRetailClient()))
+    local reagentBagID = supportsReagent and ((_G.Enum and _G.Enum.BagIndex and _G.Enum.BagIndex.ReagentBag) or 5) or nil
     local keyringID = (_G.KEYRING_CONTAINER or -2)
 
     local hasPendingDirty = allBagsDirty or (next(dirtyBags) ~= nil)
@@ -4379,7 +4348,7 @@ function BagsMod:UpdateInventory(skipBagRescan)
                 elseif itemData.showQuestBang or itemData.showQuestBorder or itemData.isQuest or (itemData.classID == 12) then
                     br, bg, bb, ba = 1.0, 0.85, 0.0, 1.0
                 else
-                    local qc = QUALITY_COLORS[itemData.quality or 1] or QUALITY_COLORS[1]
+                    local qc = QUALITY_COLORS[itemData.quality or 1] or QUALITY_COLORS[1] or { r = 0.3, g = 0.3, b = 0.3 }
                     if self.db.qualityBorders ~= false then
                         br, bg, bb, ba = qc.r, qc.g, qc.b, 1.0
                     else

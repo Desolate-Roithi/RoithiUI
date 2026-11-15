@@ -145,7 +145,7 @@ function Totems:HideBlizzardTotems()
         end
         if not suppressedBars[f] and hooksecurefunc then
             hooksecurefunc(f, "Show", function(s)
-                if self:IsEnabled() and self:ShouldRun() then
+                if (not self.IsEnabled or self:IsEnabled()) and self:ShouldRun() then
                     if s.SetAlpha then s:SetAlpha(0) end
                     if _G.InCombatLockdown and _G.InCombatLockdown() then
                         self.pendingSuppress = true
@@ -165,7 +165,7 @@ function Totems:HideBlizzardTotems()
 
     if _G.MultiCastActionBarFrame_Update and hooksecurefunc and not self.multiCastHooked then
         hooksecurefunc("MultiCastActionBarFrame_Update", function()
-            if self:IsEnabled() and self:ShouldRun() and _G.MultiCastActionBarFrame then
+            if (not self.IsEnabled or self:IsEnabled()) and self:ShouldRun() and _G.MultiCastActionBarFrame then
                 if _G.MultiCastActionBarFrame.SetAlpha then _G.MultiCastActionBarFrame:SetAlpha(0) end
                 if _G.InCombatLockdown and _G.InCombatLockdown() then
                     self.pendingSuppress = true
@@ -178,7 +178,7 @@ function Totems:HideBlizzardTotems()
     end
     if _G.TotemFrame_Update and hooksecurefunc and not self.totemFrameHooked then
         hooksecurefunc("TotemFrame_Update", function()
-            if self:IsEnabled() and self:ShouldRun() and _G.TotemFrame then
+            if (not self.IsEnabled or self:IsEnabled()) and self:ShouldRun() and _G.TotemFrame then
                 if _G.TotemFrame.SetAlpha then _G.TotemFrame:SetAlpha(0) end
                 if _G.InCombatLockdown and _G.InCombatLockdown() then
                     self.pendingSuppress = true
@@ -288,6 +288,10 @@ function Totems:OnEnable()
     end
     self:UpdateAllSpellCooldowns()
 
+    if self.ticker then
+        self:CancelTimer(self.ticker)
+        self.ticker = nil
+    end
     self.ticker = self:ScheduleRepeatingTimer("OnTick", 0.25)
 end
 
@@ -300,6 +304,7 @@ function Totems:OnDisable()
         self:CancelTimer(self.ticker)
         self.ticker = nil
     end
+    self.slotStates = nil
     local inCombat = InCombatLockdown and InCombatLockdown()
     if not inCombat then
         if self.bar then
@@ -1323,6 +1328,7 @@ function Totems:UpdateAllSpellCooldowns()
 end
 
 function Totems:UpdateTotemSlots() -- code_smell_audit: suppress arrow-code
+    if not self.slotStates then return end
     local now = GetTime()
     local detectedSlots = {}
 
@@ -1362,8 +1368,8 @@ function Totems:UpdateTotemSlots() -- code_smell_audit: suppress arrow-code
 
     for _, catKey in ipairs(self.categories) do
         local info = self.categoryInfo[catKey]
-        if info and info.blizzSlot then
-            local state = self.slotStates[catKey]
+        local state = self.slotStates[catKey]
+        if info and info.blizzSlot and state then
             local detected = detectedSlots[catKey]
 
             if detected then
@@ -1406,8 +1412,9 @@ function Totems:UpdateTotemSlots() -- code_smell_audit: suppress arrow-code
 end
 
 function Totems:UpdateShieldSlot()
-    local state = self.slotStates.shield
-    local btn = self.buttons.shield
+    local state = self.slotStates and self.slotStates.shield
+    if not state then return end
+    local btn = self.buttons and self.buttons.shield
     local isActive = false
     local expiration = 0
     local count = 0
@@ -1811,6 +1818,13 @@ function Totems:RefreshProfile()
     if InCombatLockdown and InCombatLockdown() then
         self.pendingProfileRefresh = true
         return
+    end
+    if not self:ShouldRun() then
+        self:OnDisable()
+        return
+    end
+    if not self.ticker or not self.slotStates or not self.bar then
+        self:OnEnable()
     end
     if self.bar and self.bar.ClearAllPoints and self.bar.SetPoint then
         local def = self.defaultSettings or (ns.Defaults and ns.Defaults.profile and ns.Defaults.profile.Totems) or { point = "BOTTOM", x = 0, y = 265 }
