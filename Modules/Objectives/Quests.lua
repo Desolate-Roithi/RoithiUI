@@ -16,6 +16,8 @@ local barBackdrops = objState.barBackdrops or setmetatable({}, { __mode = "k" })
 objState.barBackdrops = barBackdrops
 local overflowHiddenBlocks = objState.overflowHiddenBlocks or setmetatable({}, { __mode = "k" })
 objState.overflowHiddenBlocks = overflowHiddenBlocks
+local staleHiddenBlocks = objState.staleHiddenBlocks or setmetatable({}, { __mode = "k" })
+objState.staleHiddenBlocks = staleHiddenBlocks
 
 local function IsBlockCachedOrTurnIn(block)
     if objState.IsBlockCachedOrTurnIn then
@@ -25,7 +27,8 @@ local function IsBlockCachedOrTurnIn(block)
     return block.cached == true
 end
 
-local questZoneCache = {}
+local questZoneCache = objState.questZoneCache or {}
+objState.questZoneCache = questZoneCache
 local questTitleCache = {}
 
 local IsSecret = ns.Utils.IsSecret
@@ -748,7 +751,11 @@ function ObjectivesMod:CancelCollapseTimer()
 end
 
 function ObjectivesMod:HandleBlockEnter(block)
-    if not block then return end
+    if not block or IsBlockCachedOrTurnIn(block) then return end
+    if objState.IsStaleQuestBlock and objState.IsStaleQuestBlock(block, block.parentModule) then
+        if objState.SuppressStaleBlock then objState.SuppressStaleBlock(block) end
+        return
+    end
     if self.pendingCollapseBlock and self.pendingCollapseBlock ~= block then
         local prevBlock = self.pendingCollapseBlock
         self:CancelCollapseTimer()
@@ -809,6 +816,11 @@ end
 
 function ObjectivesMod:UpdateBlockHoverObjectives(block, isHovered)
     if not block or IsBlockCachedOrTurnIn(block) then return end
+    if objState.IsStaleQuestBlock and objState.IsStaleQuestBlock(block, block.parentModule) then
+        if objState.SuppressStaleBlock then objState.SuppressStaleBlock(block) end
+        return
+    end
+    if objState.RestoreStaleBlockIfActive then objState.RestoreStaleBlockIfActive(block) end
 
     -- Restore block and header alpha in case a pooled frame carried zero alpha from TurnInAnim/AddAnim.
     if block.SetAlpha then block:SetAlpha(1) end
@@ -1012,12 +1024,20 @@ local function SortBlocksTopDown(a, b)
 end
 
 local sortCollectQuestIDs = true
+local sortActiveTracker = nil
 
 local function CollectTrackerSortBlock(block)
     if not block then return end
     if IsBlockCachedOrTurnIn(block) then
         overflowHiddenBlocks[block] = nil
         return
+    end
+    if objState.IsStaleQuestBlock and objState.IsStaleQuestBlock(block, sortActiveTracker) then
+        if objState.SuppressStaleBlock then objState.SuppressStaleBlock(block) end
+        return
+    end
+    if block.used ~= false then
+        if objState.RestoreStaleBlockIfActive then objState.RestoreStaleBlockIfActive(block) end
     end
     if block.used ~= false and ((block.IsShown and block:IsShown()) or overflowHiddenBlocks[block] or block.IsShown == nil) then
         local isPopup = (block.popUpType ~= nil) or (type(block.id) == "string") or (block.template == "AutoQuestPopUpBlockTemplate")
@@ -1144,6 +1164,7 @@ function ObjectivesMod:SortTrackerBlocks(tracker)
     for i = #sortQuestEntries, 1, -1 do sortQuestEntries[i] = nil end
     sortEntryCount = 0
     sortActiveSelf = self
+    sortActiveTracker = tracker
     sortCollectQuestIDs = isQuestTracker
 
     forEachBlock(tracker, CollectTrackerSortBlock)
@@ -1154,6 +1175,7 @@ function ObjectivesMod:SortTrackerBlocks(tracker)
         end
         overflowHiddenHeaders[tracker] = nil
         sortActiveSelf = nil
+        sortActiveTracker = nil
         return
     end
 
@@ -1225,6 +1247,7 @@ function ObjectivesMod:SortTrackerBlocks(tracker)
         end
     end
     sortActiveSelf = nil
+    sortActiveTracker = nil
 end
 
 function ObjectivesMod:TrimTrackerGap(tracker)
@@ -1262,14 +1285,19 @@ function ObjectivesMod:TrimTrackerGap(tracker)
     local forEachBlock = objState.ForEachTrackerBlock or self.ForEachTrackerBlock
     if forEachBlock then
         forEachBlock(tracker, function(block)
-            if block and block.used ~= false and not overflowHiddenBlocks[block] and not IsBlockCachedOrTurnIn(block) and (block.IsShown == nil or block:IsShown()) then
-                local bh = (block.GetHeight and block:GetHeight()) or 0
-                if not IsSecret(bh) and type(bh) == "number" and bh > 0 then
-                    activeBlockCount = activeBlockCount + 1
-                    if activeBlockCount == 1 then
-                        mathHeight = mathHeight + fromHeader + bh
-                    else
-                        mathHeight = mathHeight + fromBlock + bh
+            if block and block.used ~= false and not overflowHiddenBlocks[block] and not IsBlockCachedOrTurnIn(block) then
+                if objState.IsStaleQuestBlock and objState.IsStaleQuestBlock(block, tracker) then
+                    if objState.SuppressStaleBlock then objState.SuppressStaleBlock(block) end
+                elseif block.IsShown == nil or block:IsShown() then
+                    if objState.RestoreStaleBlockIfActive then objState.RestoreStaleBlockIfActive(block) end
+                    local bh = (block.GetHeight and block:GetHeight()) or 0
+                    if not IsSecret(bh) and type(bh) == "number" and bh > 0 then
+                        activeBlockCount = activeBlockCount + 1
+                        if activeBlockCount == 1 then
+                            mathHeight = mathHeight + fromHeader + bh
+                        else
+                            mathHeight = mathHeight + fromBlock + bh
+                        end
                     end
                 end
             end
@@ -1284,7 +1312,7 @@ function ObjectivesMod:TrimTrackerGap(tracker)
     local lowest = nil
     if forEachBlock and not IsSecret(top) and type(top) == "number" then
         forEachBlock(tracker, function(block)
-            if block and block.used ~= false and not overflowHiddenBlocks[block] and not IsBlockCachedOrTurnIn(block) and (block.IsShown == nil or block:IsShown()) and block.GetBottom then
+            if block and block.used ~= false and not overflowHiddenBlocks[block] and not staleHiddenBlocks[block] and not IsBlockCachedOrTurnIn(block) and (block.IsShown == nil or block:IsShown()) and block.GetBottom then
                 local b = block:GetBottom()
                 if b and not IsSecret(b) and type(b) == "number" and (not lowest or b < lowest) then
                     lowest = b

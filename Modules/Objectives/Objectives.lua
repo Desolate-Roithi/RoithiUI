@@ -26,9 +26,18 @@ objState.blockQuestIDs = setmetatable({}, { __mode = "k" })
 objState.selectionHooked = setmetatable({}, { __mode = "k" })
 objState.overflowHiddenBlocks = setmetatable({}, { __mode = "k" })
 objState.overflowHiddenHeaders = setmetatable({}, { __mode = "k" })
+objState.staleHiddenBlocks = setmetatable({}, { __mode = "k" })
+objState.turnedInQuestIDs = objState.turnedInQuestIDs or {}
+objState.questZoneCache = objState.questZoneCache or {}
 local barBackdrops = objState.barBackdrops
 local selectionHooked = objState.selectionHooked
 local overflowHiddenBlocks = objState.overflowHiddenBlocks
+local staleHiddenBlocks = objState.staleHiddenBlocks
+local turnedInQuestIDs = objState.turnedInQuestIDs
+
+local function IsSecret(v)
+    return ns.Utils and ns.Utils.IsSecret and ns.Utils.IsSecret(v) or false
+end
 
 -- Exclude cached/turn-in/removing blocks so Blizzard animations can finish and clean up without creating gaps.
 local function IsBlockCachedOrTurnIn(block)
@@ -46,6 +55,111 @@ local function IsBlockCachedOrTurnIn(block)
     return false
 end
 objState.IsBlockCachedOrTurnIn = IsBlockCachedOrTurnIn
+
+local function ResolveBlockQuestID(block)
+    if not block then return nil end
+    local qID = block.questID
+    if not qID or IsSecret(qID) or type(qID) ~= "number" or qID <= 0 then
+        local rawID = block.id
+        if rawID and not IsSecret(rawID) and type(rawID) == "number" and rawID > 0 then
+            qID = rawID
+        elseif ObjectivesMod.GetBlockQuestID then
+            qID = ObjectivesMod:GetBlockQuestID(block)
+        elseif objState.blockQuestIDs then
+            qID = objState.blockQuestIDs[block]
+        else
+            qID = nil
+        end
+    end
+    if qID and not IsSecret(qID) and type(qID) == "number" and qID > 0 then
+        return qID
+    end
+    return nil
+end
+
+local function IsStaleQuestBlock(block, tracker)
+    if not block or IsBlockCachedOrTurnIn(block) then return false end
+    if (block.popUpType ~= nil) or (type(block.id) == "string") or (block.template == "AutoQuestPopUpBlockTemplate") then
+        return false
+    end
+
+    local parentMod = tracker or block.parentModule
+    if parentMod and parentMod ~= _G.QuestObjectiveTracker and parentMod ~= _G.CampaignQuestObjectiveTracker then
+        return false
+    end
+
+    local qID = ResolveBlockQuestID(block)
+    if not qID then return false end
+
+    if turnedInQuestIDs[qID] then return true end
+    local cql = _G.C_QuestLog
+    if cql and cql.IsQuestFlaggedCompleted and cql.IsQuestFlaggedCompleted(qID) == true then
+        return true
+    end
+
+    if cql and cql.IsQuestTask and cql.IsQuestTask(qID) then return false end
+    local ctq = _G.C_TaskQuest
+    if ctq and ctq.IsActive and ctq.IsActive(qID) then return false end
+
+    local zoneCache = objState.questZoneCache
+    if zoneCache and zoneCache[qID] ~= nil then
+        return false
+    end
+
+    local numEntries = (cql and cql.GetNumQuestLogEntries and cql.GetNumQuestLogEntries())
+        or (_G.GetNumQuestLogEntries and _G.GetNumQuestLogEntries())
+        or 0
+    if numEntries > 0 or (zoneCache and next(zoneCache) ~= nil) then
+        if cql and cql.GetLogIndexForQuestID then
+            local idx = cql.GetLogIndexForQuestID(qID)
+            if idx == nil or idx == 0 then
+                if not cql.IsOnQuest or cql.IsOnQuest(qID) == false then
+                    return true
+                end
+            end
+        elseif cql and cql.IsOnQuest and cql.IsOnQuest(qID) == false then
+            return true
+        end
+    end
+
+    return false
+end
+objState.IsStaleQuestBlock = IsStaleQuestBlock
+
+local function SuppressStaleBlock(block)
+    if not block then return end
+    overflowHiddenBlocks[block] = nil
+    staleHiddenBlocks[block] = true
+    if block.SetAlpha then block:SetAlpha(0) end
+    if block.Hide then block:Hide() end
+    if block.ClearAllPoints then block:ClearAllPoints() end
+end
+objState.SuppressStaleBlock = SuppressStaleBlock
+
+local function RestoreStaleBlockIfActive(block)
+    if not block or not staleHiddenBlocks[block] then return end
+    staleHiddenBlocks[block] = nil
+    if block.Show and not (block.IsShown and block:IsShown()) then
+        block:Show()
+    end
+    if block.SetAlpha then block:SetAlpha(1) end
+end
+objState.RestoreStaleBlockIfActive = RestoreStaleBlockIfActive
+
+local function ProcessBlockIfLive(block)
+    if type(block) ~= "table" or block.used == false or IsBlockCachedOrTurnIn(block) then
+        return false
+    end
+    if IsStaleQuestBlock(block, block.parentModule) then
+        SuppressStaleBlock(block)
+        return false
+    end
+    RestoreStaleBlockIfActive(block)
+    if (block.IsShown and block:IsShown()) or overflowHiddenBlocks[block] then
+        return true
+    end
+    return false
+end
 
 local seenPool = {}
 local callbackStack = {}
@@ -232,6 +346,8 @@ function ObjectivesMod:OnEnable()
     self:RegisterEvent("ZONE_CHANGED_INDOORS", "OnZoneChanged")
     self:RegisterEvent("QUEST_LOG_UPDATE", "OnQuestLogUpdate")
     self:RegisterEvent("QUEST_WATCH_LIST_CHANGED", "OnQuestLogUpdate")
+    self:RegisterEvent("QUEST_TURNED_IN", "OnQuestTurnedIn")
+    self:RegisterEvent("QUEST_ACCEPTED", "OnQuestAccepted")
     self:RegisterEvent("SUPER_TRACKING_CHANGED", "OnSuperTrackingChanged")
     self:RegisterEvent("PLAYER_ENTERING_WORLD", "OnPlayerEnteringWorld")
     self:RegisterEvent("CHALLENGE_MODE_START", "OnChallengeModeChanged")
@@ -312,12 +428,36 @@ function ObjectivesMod:OnSuperTrackingChanged()
     end
 end
 
+local function SweepPostTurnIn()
+    ObjectivesMod.turnInSweepPending = nil
+    if ObjectivesMod.IsEnabled and not ObjectivesMod:IsEnabled() then return end
+    if ObjectivesMod.OnQuestLogUpdate then
+        ObjectivesMod:OnQuestLogUpdate()
+    end
+end
+
+function ObjectivesMod:OnQuestAccepted(_, questID)
+    if questID and not IsSecret(questID) and type(questID) == "number" and questID > 0 then
+        turnedInQuestIDs[questID] = nil
+    end
+end
+
+function ObjectivesMod:OnQuestTurnedIn(_, questID)
+    if questID and not IsSecret(questID) and type(questID) == "number" and questID > 0 then
+        turnedInQuestIDs[questID] = true
+    end
+    if not self.turnInSweepPending and _G.C_Timer and _G.C_Timer.After then
+        self.turnInSweepPending = true
+        _G.C_Timer.After(0.85, SweepPostTurnIn)
+    end
+end
+
 function ObjectivesMod:OnQuestLogUpdate()
     if self.UpdateQuestLogData then
         ns.Utils.SafeCall(self.UpdateQuestLogData, self)
     end
     for block in pairs(skinnedBlocks) do
-        if type(block) == "table" and block.used ~= false and not IsBlockCachedOrTurnIn(block) and ((block.IsShown and block:IsShown()) or overflowHiddenBlocks[block]) then
+        if ProcessBlockIfLive(block) then
             if self.ApplyQuestLevelToTitle then
                 ns.Utils.SafeCall(self.ApplyQuestLevelToTitle, self, block)
             end
@@ -357,7 +497,7 @@ end
 function ObjectivesMod:RefreshTrackers()
     local offsetX = (self.db and self.db.blockOffsetX) or 4
     for block in pairs(skinnedBlocks) do
-        if type(block) == "table" and block.used ~= false and not IsBlockCachedOrTurnIn(block) and ((block.IsShown and block:IsShown()) or overflowHiddenBlocks[block]) then
+        if ProcessBlockIfLive(block) then
             if block.SetPoint then
                 local parent = (block.GetParent and block:GetParent())
                 if parent then
@@ -410,7 +550,7 @@ function ObjectivesMod:OnZoneChanged()
     end
     self:UpdateTrackerVisibility()
     for block in pairs(skinnedBlocks) do
-        if type(block) == "table" and block.used ~= false and not IsBlockCachedOrTurnIn(block) and ((block.IsShown and block:IsShown()) or overflowHiddenBlocks[block]) then
+        if ProcessBlockIfLive(block) then
             if self.ApplyQuestLevelToTitle then
                 ns.Utils.SafeCall(self.ApplyQuestLevelToTitle, self, block)
             end
@@ -1014,6 +1154,11 @@ local function EndLayoutBlockVisitor(block)
     local ctx = layoutCtxStack[layoutCtxDepth]
     local mod = ctx and ctx.mod
     if not mod or not block or IsBlockCachedOrTurnIn(block) then return end
+    if IsStaleQuestBlock(block, block.parentModule) then
+        SuppressStaleBlock(block)
+        return
+    end
+    RestoreStaleBlockIfActive(block)
     if mod.ApplyQuestLevelToTitle then
         ns.Utils.SafeCall(mod.ApplyQuestLevelToTitle, mod, block)
     end
