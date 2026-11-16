@@ -2,11 +2,24 @@
 
 A modular UI replacement for **World of Warcraft: Midnight (12.1.5)**. Built on native **Edit Mode**, RoithiUI provides a lightweight, module-first interface with ElvUI-inspired aesthetics and strict anchor logic.
 
-**Latest Version:** v2.0.9-Beta  
-**Last Updated:** 2026-11-15  
+**Latest Version:** v2.0.10-Beta  
+**Last Updated:** 2026-11-17  
 **Compatibility:** WoW 12.1.5 (Midnight) & WoW Forever (16001)
 
-## 🆕 Recent Updates (v2.0.9-Beta)
+## 🆕 Recent Updates (v2.0.10-Beta)
+
+### 1. Bank & Guild Bank Module + Shared Inventory Engine
+* **Dedicated Bank & Guild Bank (`Bank`, `InventoryShared`)**: Added custom Bank, Reagent Bank / Warband Tabs, and Guild Bank views backed by shared grid, item button, search/filter, gold/action bar, and Blizzard bank suppression logic in `Modules/InventoryShared/`, plus AceConfig options and full `enUS`/`deDE` localizations.
+* **Questie Chat Link Parsing (`Chat`)**: Added Questie plain-text quest tag parsing (`[[level] Title (id)]`) into clickable, difficulty-colored hyperlinks (`|Hquest:...|h`), alongside Totems, Bags, and Minimap refinements.
+
+### 2. Objectives Deadlock, Combat Anchor & Quest Color Fixes
+* **Prevent Frozen Quest Updates (`Objectives`)**: Suppressed Blizzard `ObjectiveTrackerFrame`'s `<OnSizeChanged>` handler via pure C `:SetScript("OnSizeChanged", nil)` (`SuppressObjectiveTrackerOnSizeChanged`) before width/height sizing so `MarkDirty()` cannot taint `otf.dirty` or crash `FramePositionDelegate`, while keeping in-combat `SetPoint` re-anchoring active (`SyncObjectiveTrackerWidth` / scale / clamping stay OOC) so the tracker stays docked below the Minimap in combat.
+* **Quest Difficulty Color Parity (`Objectives`)**: Updated `ApplyQuestLevelToTitle` to resolve difficulty colors through `C_PlayerInfo.GetContentDifficultyQuestForPlayer` + `GetDifficultyColor`, matching Blizzard's Map & Quest Log across WoW Forever and Retail.
+
+### 3. Instant UnitFrame HP Custom Text Updates (`UnitFrames`)
+* **Zero-Lag Health Text**: Registered `UNIT_HEALTH` / `UNIT_MAXHEALTH` listeners cleanly on `SafeHealth` / tag update paths so custom HP text (`[curhp]`, `[perhp]`, etc.) updates on the exact same frame as health bars without 0.5s lag.
+
+## 📦 Previous Updates (v2.0.9-Beta)
 
 ### 1. Objectives Stale Turned-In Quest Suppression
 * **Post-Turn-In Block Cleanup (`Objectives`)**: Fixed an issue where turned-in quests remained visible and hoverable in the quest tracker if Blizzard cleared `block.cached` at the end of `TurnInAnim` before freeing the pooled block. RoithiUI now tracks `QUEST_TURNED_IN` / `QUEST_ACCEPTED` alongside loaded quest-log membership (`IsStaleQuestBlock`), suppresses unfreed stale blocks purely via C widget calls without tainting `ObjectiveTrackerFrame`, excludes them from height trimming (`TrimTrackerGap`), and cleanly restores reused pool frames for newly accepted quests.

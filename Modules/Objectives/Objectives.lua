@@ -838,12 +838,15 @@ local function SetDetachedOrAttachedPoints(frame, p, parent, rp, x, y)
 end
 
 function ObjectivesMod:ApplyPosition()
-    if _G.InCombatLockdown and _G.InCombatLockdown() then return end
     local otf = _G.ObjectiveTrackerFrame
     if not otf then return end
+    local inCombat = _G.InCombatLockdown and _G.InCombatLockdown()
+    if inCombat and otf.IsProtected and otf:IsProtected() then return end
 
     SuppressObjectiveTrackerOnSizeChanged(otf)
-    self:HookBelowMinimapWidget()
+    if not inCombat then
+        self:HookBelowMinimapWidget()
+    end
 
     if not self.positionHooked and hooksecurefunc then
         hooksecurefunc(otf, "SetPoint", function(_, _, relativeTo)
@@ -879,20 +882,11 @@ function ObjectivesMod:ApplyPosition()
     end
 
     if self.db.attachedToMinimap ~= false then
-        if otf.SetClampedToScreen then otf:SetClampedToScreen(false) end
+        if not inCombat and otf.SetClampedToScreen then otf:SetClampedToScreen(false) end
         local mmMod = RoithiUI and RoithiUI.GetModule and RoithiUI:GetModule("Minimap", true)
         local anchorTarget = self:GetMinimapAnchorTarget()
 
         if anchorTarget and otf.ClearAllPoints and otf.SetPoint then
-            local mmWidth = (mmMod and mmMod.container and mmMod.container:GetWidth()) or anchorTarget:GetWidth() or 200
-            if mmMod and mmMod.addonBar and mmMod.addonBar:IsShown() and (mmMod.db and mmMod.db.showAddonBar ~= false and mmMod.db.addonBarPosition ~= "SEPARATE" and mmMod.db.addonBarAttached ~= false) then
-                local barWidth = (mmMod.GetAddonBarExpandedWidth and mmMod:GetAddonBarExpandedWidth())
-                    or (mmMod.addonBar and mmMod.addonBar.expandedWidth)
-                    or mmMod.addonBar:GetWidth()
-                    or 30
-                mmWidth = mmWidth + barWidth
-            end
-
             local extraY = self:GetBelowMinimapWidgetOffset(anchorTarget)
             local xOffset = self.db.offsetX or 0
             local yOffset = self.db.offsetY or -5
@@ -901,27 +895,39 @@ function ObjectivesMod:ApplyPosition()
             ns.Utils.SafeCall(SetDetachedOrAttachedPoints, otf, "TOPRIGHT", anchorTarget, "BOTTOMRIGHT", xOffset, yOffset - extraY + headerLift)
             self.settingPosition = nil
 
-            SyncObjectiveTrackerWidth(otf, self.anchor, mmWidth)
-            if self.anchor and self.anchor.ClearAllPoints and self.anchor.SetPoint then
-                self.anchor:ClearAllPoints()
-                self.anchor:SetPoint("TOPRIGHT", anchorTarget, "BOTTOMRIGHT", xOffset, yOffset - extraY)
+            if not inCombat then
+                local mmWidth = (mmMod and mmMod.container and mmMod.container:GetWidth()) or anchorTarget:GetWidth() or 200
+                if mmMod and mmMod.addonBar and mmMod.addonBar:IsShown() and (mmMod.db and mmMod.db.showAddonBar ~= false and mmMod.db.addonBarPosition ~= "SEPARATE" and mmMod.db.addonBarAttached ~= false) then
+                    local barWidth = (mmMod.GetAddonBarExpandedWidth and mmMod:GetAddonBarExpandedWidth())
+                        or (mmMod.addonBar and mmMod.addonBar.expandedWidth)
+                        or mmMod.addonBar:GetWidth()
+                        or 30
+                    mmWidth = mmWidth + barWidth
+                end
+                SyncObjectiveTrackerWidth(otf, self.anchor, mmWidth)
+                if self.anchor and self.anchor.ClearAllPoints and self.anchor.SetPoint then
+                    self.anchor:ClearAllPoints()
+                    self.anchor:SetPoint("TOPRIGHT", anchorTarget, "BOTTOMRIGHT", xOffset, yOffset - extraY)
+                end
             end
         end
     else
-        local anchor = self.anchor or (self.EnsureAnchor and self:EnsureAnchor())
+        local anchor = self.anchor or (not inCombat and self.EnsureAnchor and self:EnsureAnchor())
         local maxH = self.lastMaxHeight or self.db.maxHeight or 850
-        if otf.SetClampedToScreen then otf:SetClampedToScreen(false) end
-        if anchor and anchor.SetClampedToScreen then anchor:SetClampedToScreen(true) end
-        if anchor and anchor.SetHeight then anchor:SetHeight(maxH) end
-
         local p = self.db.point or "TOPRIGHT"
         local rp = self.db.relativePoint or "TOPRIGHT"
         local x = self.db.detachedX or self.db.x or -20
         local y = self.db.detachedY or self.db.y or -200
-        local anchorParent = (anchor and anchor.GetParent and anchor:GetParent()) or _G.UIParent
-        if anchor and anchorParent and anchor.ClearAllPoints and anchor.SetPoint then
-            anchor:ClearAllPoints()
-            anchor:SetPoint(p, anchorParent, rp, x, y)
+        if not inCombat then
+            if otf.SetClampedToScreen then otf:SetClampedToScreen(false) end
+            if anchor and anchor.SetClampedToScreen then anchor:SetClampedToScreen(true) end
+            if anchor and anchor.SetHeight then anchor:SetHeight(maxH) end
+
+            local anchorParent = (anchor and anchor.GetParent and anchor:GetParent()) or _G.UIParent
+            if anchor and anchorParent and anchor.ClearAllPoints and anchor.SetPoint then
+                anchor:ClearAllPoints()
+                anchor:SetPoint(p, anchorParent, rp, x, y)
+            end
         end
 
         if otf.ClearAllPoints and otf.SetPoint then
@@ -936,7 +942,9 @@ function ObjectivesMod:ApplyPosition()
             end
             self.settingPosition = nil
 
-            SyncObjectiveTrackerWidth(otf, anchor, self.db.detachedWidth or 235)
+            if not inCombat then
+                SyncObjectiveTrackerWidth(otf, anchor, self.db.detachedWidth or 235)
+            end
         end
     end
 end
