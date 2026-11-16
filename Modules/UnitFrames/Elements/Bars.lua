@@ -213,6 +213,7 @@ function UF:CreatePowerBar(frame)
             power:SetStatusBarColor(0, 0, 1) -- Fallback Blue
         end
     end
+    power.UpdatePower = UpdatePower
 
     power:SetScript("OnEvent", UpdatePower)
     if frame.unit == "player" then

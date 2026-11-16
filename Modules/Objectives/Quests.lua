@@ -615,6 +615,31 @@ local function GetCleanQuestTitle(block, questID, curText)
     return clean
 end
 
+local function ResolveQuestDifficultyColor(questID, lvl)
+    if _G.C_QuestLog and _G.C_QuestLog.IsQuestDisabledForSession and _G.C_QuestLog.IsQuestDisabledForSession(questID) then
+        local disabled = _G.QuestDifficultyColors and _G.QuestDifficultyColors["disabled"]
+        if type(disabled) == "table" and disabled.r and not IsSecret(disabled.r) then
+            return disabled
+        end
+    end
+    if _G.C_PlayerInfo and _G.C_PlayerInfo.GetContentDifficultyQuestForPlayer and _G.GetDifficultyColor then
+        local difficulty = _G.C_PlayerInfo.GetContentDifficultyQuestForPlayer(questID)
+        if difficulty ~= nil and not IsSecret(difficulty) then
+            local diff = _G.GetDifficultyColor(difficulty)
+            if type(diff) == "table" and diff.r and not IsSecret(diff.r) then
+                return diff
+            end
+        end
+    end
+    if lvl and lvl > 0 and _G.GetQuestDifficultyColor then
+        local diff = _G.GetQuestDifficultyColor(lvl, nil, questID)
+        if type(diff) == "table" and diff.r and not IsSecret(diff.r) then
+            return diff
+        end
+    end
+    return nil
+end
+
 function ObjectivesMod:ApplyQuestLevelToTitle(block)
     if not block or not self.db then return end
 
@@ -630,14 +655,13 @@ function ObjectivesMod:ApplyQuestLevelToTitle(block)
     local lvl = GetQuestLevel(questID)
 
     local colorCode = nil
-    if lvl and lvl > 0 and _G.GetQuestDifficultyColor then
-        local diff = _G.GetQuestDifficultyColor(lvl)
-        if diff and diff.r then
-            colorCode = string.format("|cff%02x%02x%02x", math.floor((diff.r or 1) * 255 + 0.5), math.floor((diff.g or 1) * 255 + 0.5), math.floor((diff.b or 1) * 255 + 0.5))
-        end
+    local diff = ResolveQuestDifficultyColor(questID, lvl)
+    if diff then
+        colorCode = string.format("|cff%02x%02x%02x", math.floor((diff.r or 1) * 255 + 0.5), math.floor((diff.g or 1) * 255 + 0.5), math.floor((diff.b or 1) * 255 + 0.5))
     end
     if not colorCode and not IsSecret(curText) and type(curText) == "string" then
-        colorCode = curText:match("^(|c%x%x%x%x%x%x%x%x)")
+        local stripped = curText:gsub("^%s*|T[^|]+|t%s*", ""):gsub("^%s*|cffffd200%*|r%s*", ""):gsub("^%s*|T[^|]+|t%s*", "")
+        colorCode = stripped:match("^(|c%x%x%x%x%x%x%x%x)")
     end
 
     local isNewQuest = IsForeverQuest(questID)

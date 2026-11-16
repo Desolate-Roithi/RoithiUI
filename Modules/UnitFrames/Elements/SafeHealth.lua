@@ -73,7 +73,7 @@ local function Update(self, event, unit)
         per = computedPer
     elseif _G.UnitHealthPercent then
         local curve = (_G.CurveConstants and _G.CurveConstants.ScaleTo100) or nil
-        local okP, p = ns.Utils.SafeCall(_G.UnitHealthPercent, unit, false, curve)
+        local okP, p = ns.Utils.SafeCall(_G.UnitHealthPercent, unit, true, curve)
         local isSecP = (issecretvalue and issecretvalue(p)) or (canaccessvalue and not canaccessvalue(p))
         if okP and type(p) == "number" and not isSecP then
             per = p
@@ -168,7 +168,7 @@ local function Update(self, event, unit)
             local curve = GetSmoothColorCurve(element.smoothGradient or (self.colors and self.colors.smooth))
             local colored = false
             if curve and _G.UnitHealthPercent then
-                local ok, col = ns.Utils.SafeCall(_G.UnitHealthPercent, unit, false, curve)
+                local ok, col = ns.Utils.SafeCall(_G.UnitHealthPercent, unit, true, curve)
                 if ok and col and col.GetRGB then
                     local cr, cg, cb = col:GetRGB()
                     element:SetStatusBarColor(cr, cg, cb)
@@ -189,6 +189,9 @@ local function Update(self, event, unit)
     element.cur = cur
     element.max = max
     element.per = per -- Expose percentage for tags to use safely
+
+    -- Synchronize custom text tags in the same execution frame as the health bar
+    if (self.UpdateCustomTags) then self:UpdateCustomTags() end
 
     if (element.PostUpdate) then element:PostUpdate(unit, cur, max, per) end
 end

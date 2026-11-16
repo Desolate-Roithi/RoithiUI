@@ -38,8 +38,8 @@ function ObjectivesMod:GetStageBlockWidgetHeight(stageBlock)
     if wc and not hookedWidgetContainers[wc] and wc.HookScript then
         hookedWidgetContainers[wc] = true
         wc:HookScript("OnSizeChanged", function()
-            if self.AlignScenarioElements then
-                self:AlignScenarioElements()
+            if self.AlignScenarioElements and not (_G.InCombatLockdown and _G.InCombatLockdown()) then
+                ns.Utils.SafeCall(self.AlignScenarioElements, self)
             end
         end)
     end

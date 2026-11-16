@@ -134,7 +134,7 @@ end
 local function CallHealthPercent(unit)
     local curve = (_G.CurveConstants and _G.CurveConstants.ScaleTo100) or (CurveConstants and CurveConstants.ScaleTo100)
     local fnHealthPercent = _G.UnitHealthPercent or UnitHealthPercent
-    local pct = fnHealthPercent(unit, false, curve)
+    local pct = fnHealthPercent(unit, true, curve)
     return FormatPercent(pct)
 end
 
@@ -712,6 +712,8 @@ end
 function UF:CreateTags(frame)
     if not frame.Tags then frame.Tags = {} end
     frame.UpdateTags = function() self:UpdateTags(frame) end
+    frame.UpdateCustomTags = function() self:UpdateCustomTags(frame) end
+    frame.UpdateAllTagValues = frame.UpdateCustomTags
 end
 
 local function GetEffectiveTagUnit(unit)
@@ -989,20 +991,20 @@ function UF:EnableTags(frame)
 
         if match then
             if event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
+                UpdateTags()
                 if _G.C_Timer and _G.C_Timer.After then
                     _G.C_Timer.After(0.1, DelayedUpdateTags)
-                else
-                    DelayedUpdateTags()
                 end
             else
                 UpdateTags()
             end
             -- Context Switch Events
-        elseif event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" or event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
+        elseif event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
+            UpdateTags()
+        elseif event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
+            UpdateTags()
             if _G.C_Timer and _G.C_Timer.After then
                 _G.C_Timer.After(0.1, DelayedUpdateTags)
-            else
-                DelayedUpdateTags()
             end
         elseif event == "UNIT_TARGET" then
             UpdateTags()
@@ -1019,6 +1021,7 @@ function UF:EnableTags(frame)
             "UNIT_HEALTH",
             "UNIT_MAXHEALTH",
             "UNIT_POWER_UPDATE",
+            "UNIT_POWER_FREQUENT",
             "UNIT_MAXPOWER",
             "UNIT_DISPLAYPOWER",
             "UNIT_NAME_UPDATE",

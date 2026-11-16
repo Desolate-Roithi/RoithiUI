@@ -39,6 +39,44 @@ local function IsSecret(v)
     return ns.Utils and ns.Utils.IsSecret and ns.Utils.IsSecret(v) or false
 end
 
+-- Suppress Blizzard's XML OnSizeChanged script (ObjectiveTrackerContainerMixin:OnSizeChanged -> MarkDirty)
+-- so RoithiUI's width/height sizing never taints otf.dirty or schedules dirtyCallback against forbidden FramePositionDelegate.
+local function SuppressObjectiveTrackerOnSizeChanged(otf)
+    if not otf then return end
+    local curScript = otf.GetScript and otf:GetScript("OnSizeChanged")
+    if curScript and not objState.origOtfOnSizeChanged then
+        objState.origOtfOnSizeChanged = curScript
+    end
+    if otf.SetScript and (otf.GetScript == nil or curScript ~= nil) then
+        otf:SetScript("OnSizeChanged", nil)
+    end
+end
+
+local function SyncObjectiveTrackerWidth(otf, anchor, targetWidth)
+    if not targetWidth or IsSecret(targetWidth) or type(targetWidth) ~= "number" or targetWidth <= 50 then
+        return
+    end
+    if otf then
+        SuppressObjectiveTrackerOnSizeChanged(otf)
+        if otf.SetWidth then
+            local curW = otf.GetWidth and otf:GetWidth()
+            if not curW or IsSecret(curW) or type(curW) ~= "number" or math.abs(curW - targetWidth) > 0.5 then
+                otf:SetWidth(targetWidth)
+            end
+        end
+        local headerW = otf.Header and otf.Header.GetWidth and otf.Header:GetWidth() or 0
+        if otf.Header and otf.Header.SetWidth and (IsSecret(headerW) or math.abs(headerW - targetWidth) > 1) then
+            otf.Header:SetWidth(targetWidth)
+        end
+        if otf.HeaderMenu and otf.HeaderMenu.SetWidth then
+            otf.HeaderMenu:SetWidth(targetWidth)
+        end
+    end
+    if anchor and anchor.SetWidth then
+        anchor:SetWidth(targetWidth)
+    end
+end
+
 -- Exclude cached/turn-in/removing blocks so Blizzard animations can finish and clean up without creating gaps.
 local function IsBlockCachedOrTurnIn(block)
     if not block then return true end
@@ -330,7 +368,7 @@ end
 
 function ObjectivesMod:OnEnable()
     local otf = _G.ObjectiveTrackerFrame
-    if otf then
+    if otf and otf.init and not (otf.IsShown and otf:IsShown()) then
         otf:Show()
     end
 
@@ -363,7 +401,7 @@ function ObjectivesMod:OnEnable()
 end
 
 function ObjectivesMod:OnScenarioUpdate()
-    if not self:IsEnabled() then return end
+    if self.IsEnabled and not self:IsEnabled() then return end
 
     if self.AlignScenarioElements and not (_G.InCombatLockdown and _G.InCombatLockdown()) then
         self:AlignScenarioElements()
@@ -375,15 +413,18 @@ function ObjectivesMod:OnScenarioUpdate()
         if _G.C_Timer and _G.C_Timer.After then
             _G.C_Timer.After(0, function()
                 self.scenarioTimerPending = false
+                if _G.InCombatLockdown and _G.InCombatLockdown() then return end
                 if not self.settingPosition and self.db and self.db.enabled ~= false and self.db.attachedToMinimap ~= false then
-                    self:ApplyPosition()
-                    self:ApplyScaleAndHeight()
+                    ns.Utils.SafeCall(self.ApplyPosition, self)
+                    ns.Utils.SafeCall(self.ApplyScaleAndHeight, self)
                 end
             end)
+        elseif not (_G.InCombatLockdown and _G.InCombatLockdown()) then
+            self.scenarioTimerPending = false
+            ns.Utils.SafeCall(self.ApplyPosition, self)
+            ns.Utils.SafeCall(self.ApplyScaleAndHeight, self)
         else
             self.scenarioTimerPending = false
-            self:ApplyPosition()
-            self:ApplyScaleAndHeight()
         end
     end
 end
@@ -586,6 +627,10 @@ function ObjectivesMod:RestoreDefaultView()
 
     local otf = _G.ObjectiveTrackerFrame
     if otf then
+        if objState.origOtfOnSizeChanged and otf.SetScript then
+            otf:SetScript("OnSizeChanged", objState.origOtfOnSizeChanged)
+        end
+        objState.origOtfOnSizeChanged = nil
         if otf.Header then otf.Header:Show() end
         if otf.HeaderMenu then otf.HeaderMenu:Show() end
         if otf.SetScale then otf:SetScale(1.0) end
@@ -690,30 +735,23 @@ function ObjectivesMod:GetMinimapAnchorTarget()
     return anchorTarget
 end
 
+local function RefreshWidgetAttachedTracker(self)
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return end
+    if not self.settingPosition and self.db and self.db.enabled ~= false and self.db.attachedToMinimap ~= false then
+        ns.Utils.SafeCall(self.ApplyPosition, self)
+        ns.Utils.SafeCall(self.ApplyScaleAndHeight, self)
+    end
+end
+
 function ObjectivesMod:HookBelowMinimapWidget()
     if self.belowMinimapHooked then return end
     local container = _G.UIWidgetBelowMinimapContainerFrame
     if not container then return end
 
     if container.HookScript then
-        container:HookScript("OnShow", function()
-            if not self.settingPosition and self.db and self.db.enabled ~= false and self.db.attachedToMinimap ~= false then
-                self:ApplyPosition()
-                self:ApplyScaleAndHeight()
-            end
-        end)
-        container:HookScript("OnHide", function()
-            if not self.settingPosition and self.db and self.db.enabled ~= false and self.db.attachedToMinimap ~= false then
-                self:ApplyPosition()
-                self:ApplyScaleAndHeight()
-            end
-        end)
-        container:HookScript("OnSizeChanged", function()
-            if not self.settingPosition and self.db and self.db.enabled ~= false and self.db.attachedToMinimap ~= false then
-                self:ApplyPosition()
-                self:ApplyScaleAndHeight()
-            end
-        end)
+        container:HookScript("OnShow", function() RefreshWidgetAttachedTracker(self) end)
+        container:HookScript("OnHide", function() RefreshWidgetAttachedTracker(self) end)
+        container:HookScript("OnSizeChanged", function() RefreshWidgetAttachedTracker(self) end)
     end
 
     self.belowMinimapHooked = true
@@ -786,15 +824,25 @@ local function OnObjectiveTrackerSetPoint(self, relativeTo)
 end
 
 local function SetDetachedOrAttachedPoints(frame, p, parent, rp, x, y)
+    if frame.GetNumPoints and frame.GetPoint and frame:GetNumPoints() == 1 then
+        local curP, curRel, curRp, curX, curY = frame:GetPoint(1)
+        if curP == p and curRel == parent and curRp == rp
+            and not IsSecret(curX) and not IsSecret(curY)
+            and math.abs((curX or 0) - (x or 0)) <= 0.5
+            and math.abs((curY or 0) - (y or 0)) <= 0.5 then
+            return
+        end
+    end
     frame:ClearAllPoints()
     frame:SetPoint(p, parent, rp, x, y)
 end
 
 function ObjectivesMod:ApplyPosition()
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return end
     local otf = _G.ObjectiveTrackerFrame
     if not otf then return end
-    if otf.IsProtected and otf:IsProtected() and _G.InCombatLockdown and _G.InCombatLockdown() then return end
 
+    SuppressObjectiveTrackerOnSizeChanged(otf)
     self:HookBelowMinimapWidget()
 
     if not self.positionHooked and hooksecurefunc then
@@ -853,15 +901,7 @@ function ObjectivesMod:ApplyPosition()
             ns.Utils.SafeCall(SetDetachedOrAttachedPoints, otf, "TOPRIGHT", anchorTarget, "BOTTOMRIGHT", xOffset, yOffset - extraY + headerLift)
             self.settingPosition = nil
 
-            if not ns.Utils.IsSecret(mmWidth) and mmWidth > 50 then
-                if otf.SetWidth then otf:SetWidth(mmWidth) end
-                local headerW = otf.Header and otf.Header.GetWidth and otf.Header:GetWidth() or 0
-                if otf.Header and otf.Header.SetWidth and (ns.Utils.IsSecret(headerW) or math.abs(headerW - mmWidth) > 1) then
-                    otf.Header:SetWidth(mmWidth)
-                end
-                if otf.HeaderMenu and otf.HeaderMenu.SetWidth then otf.HeaderMenu:SetWidth(mmWidth) end
-                if self.anchor and self.anchor.SetWidth then self.anchor:SetWidth(mmWidth) end
-            end
+            SyncObjectiveTrackerWidth(otf, self.anchor, mmWidth)
             if self.anchor and self.anchor.ClearAllPoints and self.anchor.SetPoint then
                 self.anchor:ClearAllPoints()
                 self.anchor:SetPoint("TOPRIGHT", anchorTarget, "BOTTOMRIGHT", xOffset, yOffset - extraY)
@@ -896,16 +936,7 @@ function ObjectivesMod:ApplyPosition()
             end
             self.settingPosition = nil
 
-            local customWidth = self.db.detachedWidth or 235
-            if not ns.Utils.IsSecret(customWidth) and customWidth > 50 then
-                if otf.SetWidth then otf:SetWidth(customWidth) end
-                local headerW = otf.Header and otf.Header.GetWidth and otf.Header:GetWidth() or 0
-                if otf.Header and otf.Header.SetWidth and (ns.Utils.IsSecret(headerW) or math.abs(headerW - customWidth) > 1) then
-                    otf.Header:SetWidth(customWidth)
-                end
-                if otf.HeaderMenu and otf.HeaderMenu.SetWidth then otf.HeaderMenu:SetWidth(customWidth) end
-                if anchor and anchor.SetWidth then anchor:SetWidth(customWidth) end
-            end
+            SyncObjectiveTrackerWidth(otf, anchor, self.db.detachedWidth or 235)
         end
     end
 end
@@ -927,6 +958,8 @@ function ObjectivesMod:ApplyScaleAndHeight()
     local otf = _G.ObjectiveTrackerFrame
     if not otf or not self.db or not self.db.enabled then return end
 
+    SuppressObjectiveTrackerOnSizeChanged(otf)
+
     if otf.UpdateHeight and not self.updateHeightHooked and hooksecurefunc then
         hooksecurefunc(otf, "UpdateHeight", function()
             ns.Utils.SafeCall(OnObjectiveTrackerUpdateHeight, self)
@@ -936,7 +969,10 @@ function ObjectivesMod:ApplyScaleAndHeight()
 
     local scale = self.db.scale or 1.0
     if otf.SetScale then
-        otf:SetScale(scale)
+        local curScale = otf.GetScale and otf:GetScale()
+        if not curScale or IsSecret(curScale) or type(curScale) ~= "number" or math.abs(curScale - scale) > 0.001 then
+            otf:SetScale(scale)
+        end
     end
     if self.anchor and self.anchor.SetScale then
         self.anchor:SetScale(scale)
@@ -1000,6 +1036,15 @@ function ObjectivesMod:OnPlayerEnteringWorld()
     end)
 end
 
+local function HideSelectionFrame(sel)
+    if not sel then return end
+    if not (_G.InCombatLockdown and _G.InCombatLockdown()) and sel.Hide then
+        sel:Hide()
+    elseif sel.SetAlpha then
+        sel:SetAlpha(0)
+    end
+end
+
 function ObjectivesMod:EnsureAnchor()
     if not self.anchor then
         local anchor = CreateFrame("Frame", "RoithiObjectiveTrackerAnchor", _G.UIParent)
@@ -1015,18 +1060,10 @@ function ObjectivesMod:EnsureAnchor()
         if not selectionHooked[otf.Selection] and hooksecurefunc then
             selectionHooked[otf.Selection] = true
             hooksecurefunc(otf.Selection, "Show", function(sel)
-                if not (_G.InCombatLockdown and _G.InCombatLockdown()) and sel.Hide then
-                    sel:Hide()
-                elseif sel.SetAlpha then
-                    sel:SetAlpha(0)
-                end
+                ns.Utils.SafeCall(HideSelectionFrame, sel)
             end)
         end
-        if not (_G.InCombatLockdown and _G.InCombatLockdown()) and otf.Selection.Hide then
-            otf.Selection:Hide()
-        elseif otf.Selection.SetAlpha then
-            otf.Selection:SetAlpha(0)
-        end
+        HideSelectionFrame(otf.Selection)
         if otf.Selection.EnableMouse then otf.Selection:EnableMouse(false) end
     end
 

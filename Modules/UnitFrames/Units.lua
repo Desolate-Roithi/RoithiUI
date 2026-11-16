@@ -113,6 +113,7 @@ function UF:CreateUnitFrame(unit, name, skipEditMode)
     -- Vehicle Refresh Hook for Player/Pet
     if unit == "player" or unit == "pet" then
         local function DelayedRefresh(event)
+            if frame.UpdateCustomTags then frame:UpdateCustomTags() end
             C_Timer.After(0.5, function()
                 -- Ensure frame.unit is in sync with the current secure unit
                 if frame.GetAttribute then
@@ -123,7 +124,11 @@ function UF:CreateUnitFrame(unit, name, skipEditMode)
                 end
 
                 if frame.UpdateAllElements then frame:UpdateAllElements(event) end
-                if frame.UpdateTags then frame:UpdateTags() end
+                if frame.UpdateCustomTags then
+                    frame:UpdateCustomTags()
+                elseif frame.UpdateTags then
+                    frame:UpdateTags()
+                end
                 if frame.UpdateAuras then frame:UpdateAuras() end
             end)
         end
