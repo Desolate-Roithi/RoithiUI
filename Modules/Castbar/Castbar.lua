@@ -54,8 +54,21 @@ function ns.CreateCastBar(unit)
     bar:SetStatusBarTexture(texture)
 
     local bg = bar:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(bar); bg:SetColorTexture(0, 0, 0, 0.5)
+    bg:SetAllPoints(bar); bg:SetColorTexture(0.05, 0.05, 0.05, 0.85)
     bar.Background = bg
+
+    local border = CreateFrame("Frame", nil, bar, "BackdropTemplate")
+    if border.SetPoint then
+        border:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+        border:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+    end
+    if border.SetBackdrop then
+        border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        if border.SetBackdropBorderColor then
+            border:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
+        end
+    end
+    bar.Border = border
 
     local icon = bar:CreateTexture(nil, "OVERLAY"); icon:SetPoint("RIGHT", bar, "LEFT", 0, 0);
     icon:SetTexCoord(0.1, 0.9, 0.1, 0.9) -- Square crop/zoom
@@ -580,7 +593,7 @@ function ns.UpdateCast(bar, unitOverride)
         else
             bar:SetReverseFill(false)
             bar:SetStatusBarColor(rFinal, gFinal, bFinal, aFinal)
-            if bar.Background then bar.Background:SetColorTexture(0, 0, 0, 0.5) end
+            if bar.Background then bar.Background:SetColorTexture(0.05, 0.05, 0.05, 0.85) end
         end
     else
         local isShield = (not isNotIntSecret and notInterruptible == true)
@@ -594,7 +607,7 @@ function ns.UpdateCast(bar, unitOverride)
         else
             bar:SetReverseFill(false)
             bar:SetStatusBarColor(c[1], c[2], c[3], c[4] or 1)
-            if bar.Background then bar.Background:SetColorTexture(0, 0, 0, 0.5) end
+            if bar.Background then bar.Background:SetColorTexture(0.05, 0.05, 0.05, 0.85) end
         end
     end
 

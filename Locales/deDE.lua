@@ -1219,4 +1219,5 @@ L["Empty Bag Slot"] = "Leerer Taschenplatz"
 L["Click to filter | Drag or Shift/Alt-click to swap bag"] = "Klicken zum Filtern | Ziehen oder Shift/Alt-Klick für Taschentausch"
 L["Drag or click to equip a bag"] = "Tasche ziehen oder klicken zum Anlegen"
 L["Unknown"] = "Unbekannt"
+L["Edit Mode"] = "Bearbeitungsmodus"
 

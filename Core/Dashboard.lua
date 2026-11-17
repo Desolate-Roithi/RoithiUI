@@ -17,39 +17,35 @@ function Config:CreateDashboard()
 
     -- Main Container
     local f = CreateFrame("Frame", "RoithiUIDashboard", UIParent, "BackdropTemplate")
-    f:SetSize(220, 80) -- Initial size
+    f:SetSize(230, 96)
     if EditModeManagerFrame then
         f:SetPoint("TOPLEFT", EditModeManagerFrame, "TOPRIGHT", 2, 0)
     else
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
 
-    LibRoithi.mixins:CreateBackdrop(f)
-
-    -- Header
-    local header = CreateFrame("Button", nil, f)
-    header:SetPoint("TOPLEFT", 5, -5)
-    header:SetPoint("TOPRIGHT", -5, -5)
-    header:SetHeight(30)
-
-    local title = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    title:SetPoint("CENTER", header, "CENTER", 0, 0)
-    title:SetText(L["RoithiUI Dashboard"] or "RoithiUI Dashboard")
-    if ns.Utils and ns.Utils.ApplyTypography then
-        ns.Utils.ApplyTypography(title, nil, 13, "OUTLINE", false)
+    if ns.UI and ns.UI.CreateWindowChrome then
+        ns.UI.CreateWindowChrome(f, "RoithiUI", L["Edit Mode"] or "Edit Mode", { hideClose = true, titleSize = 14 })
+    else
+        LibRoithi.mixins:CreateBackdrop(f)
     end
 
     -- Content Container
     local content = CreateFrame("Frame", nil, f)
-    content:SetPoint("TOPLEFT", 0, -35)
-    content:SetPoint("BOTTOMRIGHT", 0, 5) 
+    content:SetPoint("TOPLEFT", 0, -39)
+    content:SetPoint("BOTTOMRIGHT", 0, 4)
     f.content = content
 
     -- Bottom "Open Settings" Button
-    local settingsBtn = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local settingsBtn
+    if ns.UI and ns.UI.CreateButton then
+        settingsBtn = ns.UI.CreateButton(content, 176, 28, L["Open Full Settings"] or "Open Full Settings", "Primary", 11)
+    else
+        settingsBtn = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+        settingsBtn:SetSize(176, 28)
+        settingsBtn:SetText(L["Open Full Settings"] or "Open Full Settings")
+    end
     settingsBtn:SetPoint("CENTER", 0, 0)
-    settingsBtn:SetSize(160, 30)
-    settingsBtn:SetText(L["Open Full Settings"] or "Open Full Settings")
     settingsBtn:SetScript("OnClick", function()
         -- Open AceConfig Dialog
         if LibStub("AceConfigDialog-3.0") then

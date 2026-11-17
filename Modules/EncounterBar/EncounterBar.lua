@@ -247,7 +247,7 @@ local function UpdateFromWidget(s, widgetInfo)
     s:SetValue(val or 0)
 
     -- Set standard color (Light Blue) for all widgets to ensure readability
-    s:SetStatusBarColor(0, 0.6, 1)
+    s:SetStatusBarColor(0.20, 0.60, 1.0)
     s.hasWidgetColor = true
 
     local pct = (max and max > 0) and (val / max * 100) or 0
@@ -417,7 +417,7 @@ local function Update(s)
 
     -- Color: use bar-defined color, fall back to Deep Sky Blue
     -- Standard Color: Light Blue for all bars to ensure white text is readable
-    s:SetStatusBarColor(0, 0.6, 1)
+    s:SetStatusBarColor(0.20, 0.60, 1.0)
 
     -- Final Safety: If we have no data and no text, don't show an empty bar
     local currentText = s.Text:GetText()
@@ -517,11 +517,13 @@ function EB:OnInitialize()
     encounterBar:SetPoint(db.point, UIParent, db.point, db.x, db.y)
 
     LibRoithi.mixins:CreateBackdrop(encounterBar)
+    if encounterBar.SetBackdropColor then encounterBar:SetBackdropColor(0.05, 0.05, 0.05, 0.85) end
+    if encounterBar.SetBackdropBorderColor then encounterBar:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0) end
 
     local bg = encounterBar:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetTexture(LSM:Fetch("statusbar", "Solid") or "Interface\\TargetingFrame\\UI-StatusBar")
-    bg:SetVertexColor(0.1, 0.1, 0.1)
+    bg:SetVertexColor(0.05, 0.05, 0.05)
     encounterBar.bg = bg
 
     local fontName = (db and db.font)

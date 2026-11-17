@@ -1219,4 +1219,5 @@ L["Empty Bag Slot"] = "Empty Bag Slot"
 L["Click to filter | Drag or Shift/Alt-click to swap bag"] = "Click to filter | Drag or Shift/Alt-click to swap bag"
 L["Drag or click to equip a bag"] = "Drag or click to equip a bag"
 L["Unknown"] = "Unknown"
+L["Edit Mode"] = "Edit Mode"
 

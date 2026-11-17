@@ -1755,27 +1755,28 @@ function BagsMod:CreateHeaderBar()
     saveFilterBtn:SetPoint("RIGHT", settingsBtn, "LEFT", -6, 0)
     if saveFilterBtn.SetBackdrop then
         saveFilterBtn:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        saveFilterBtn:SetBackdropColor(0.12, 0.12, 0.12, 0.9)
-        saveFilterBtn:SetBackdropBorderColor(0.3, 0.3, 0.3, 1.0)
+        saveFilterBtn:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        saveFilterBtn:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
     local plusText = saveFilterBtn:CreateFontString(nil, "OVERLAY")
     local utils = ns.Utils or (_G.RoithiUI and _G.RoithiUI.Utils)
     if utils and utils.ApplyTypography then
-        utils.ApplyTypography(plusText, "Friz Quadrata TT", 12, "OUTLINE", false, "Friz Quadrata TT")
+        utils.ApplyTypography(plusText, "Roithi Thick", 12, "OUTLINE", false, "Roithi Thick")
     end
     plusText:SetJustifyH("CENTER")
     plusText:SetJustifyV("MIDDLE")
     plusText:SetPoint("CENTER", saveFilterBtn, "CENTER", 1, 0)
     plusText:SetText("+")
-    plusText:SetTextColor(0.2, 0.8, 1.0, 1)
+    plusText:SetTextColor(0.20, 0.80, 1.0, 1)
     saveFilterBtn.text = plusText
     self.saveFilterBtn = saveFilterBtn
 
     saveFilterBtn:SetScript("OnEnter", function(s)
+        if s.SetBackdropBorderColor then s:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0) end
         if _G.GameTooltip then
             _G.GameTooltip:SetOwner(s, "ANCHOR_TOP")
             _G.GameTooltip:SetText(L["Save Search as Category"], 1, 1, 1)
@@ -1783,7 +1784,8 @@ function BagsMod:CreateHeaderBar()
             _G.GameTooltip:Show()
         end
     end)
-    saveFilterBtn:SetScript("OnLeave", function()
+    saveFilterBtn:SetScript("OnLeave", function(s)
+        if s.SetBackdropBorderColor then s:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0) end
         if _G.GameTooltip then _G.GameTooltip:Hide() end
     end)
     saveFilterBtn:SetScript("OnClick", function()
@@ -1796,16 +1798,16 @@ function BagsMod:CreateHeaderBar()
     infoBtn:SetPoint("RIGHT", saveFilterBtn, "LEFT", -6, 0)
     if infoBtn.SetBackdrop then
         infoBtn:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        infoBtn:SetBackdropColor(0.12, 0.12, 0.12, 0.9)
-        infoBtn:SetBackdropBorderColor(0.3, 0.3, 0.3, 1.0)
+        infoBtn:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        infoBtn:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
     local infoText = infoBtn:CreateFontString(nil, "OVERLAY")
     if utils and utils.ApplyTypography then
-        utils.ApplyTypography(infoText, "Friz Quadrata TT", 11, "OUTLINE", false, "Friz Quadrata TT")
+        utils.ApplyTypography(infoText, "Roithi Thick", 11, "OUTLINE", false, "Roithi Thick")
     end
     infoText:SetJustifyH("CENTER")
     infoText:SetJustifyV("MIDDLE")
@@ -1839,11 +1841,11 @@ function BagsMod:CreateHeaderBar()
     end
 
     infoBtn:SetScript("OnEnter", function(s)
-        infoBtn:SetBackdropBorderColor(1, 0.82, 0.0, 1.0)
+        infoBtn:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
         ShowSearchGuide(s)
     end)
     infoBtn:SetScript("OnLeave", function()
-        infoBtn:SetBackdropBorderColor(0.3, 0.3, 0.3, 1.0)
+        infoBtn:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
         if _G.GameTooltip then _G.GameTooltip:Hide() end
     end)
 
@@ -1855,16 +1857,24 @@ function BagsMod:CreateHeaderBar()
     if search.SetAutoFocus then search:SetAutoFocus(false) end
     if search.SetBackdrop then
         search:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        search:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
-        search:SetBackdropBorderColor(0.25, 0.25, 0.25, 1.0)
+        search:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+        search:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
     self:ApplyFont(search, 12, "searchFontSize", "")
     if search.SetTextInsets then search:SetTextInsets(6, 20, 0, 0) end
-    if search.SetTextColor then search:SetTextColor(0.9, 0.9, 0.9, 1) end
+    if search.SetTextColor then search:SetTextColor(0.93, 0.95, 0.98, 1) end
+    if search.SetScript then
+        search:SetScript("OnEditFocusGained", function(s)
+            if s.SetBackdropBorderColor then s:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0) end
+        end)
+        search:SetScript("OnEditFocusLost", function(s)
+            if s.SetBackdropBorderColor then s:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0) end
+        end)
+    end
 
     local placeholder = search:CreateFontString(nil, "OVERLAY")
     self:ApplyFont(placeholder, 12, "searchFontSize", "")
@@ -1873,7 +1883,7 @@ function BagsMod:CreateHeaderBar()
     placeholder:SetJustifyH("LEFT")
     if placeholder.SetWordWrap then placeholder:SetWordWrap(false) end
     placeholder:SetText(L["Search items (e.g. ring or trinket, type:gear)..."] or "Search items (e.g. ring or trinket, type:gear)...")
-    placeholder:SetTextColor(0.5, 0.5, 0.5, 0.8)
+    placeholder:SetTextColor(0.78, 0.82, 0.87, 0.70)
     self.searchPlaceholder = placeholder
 
     -- Clear search field button (inside search field on the right)
@@ -2282,7 +2292,7 @@ function BagsMod:CreateCategoryButtons()
 
         btn:SetScript("OnEnter", function()
             if self.db.activeCategory ~= cat.id then
-                btn:SetBackdropBorderColor(0.5, 0.5, 0.5, 1.0)
+                btn:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
             end
             if cat.isCustom and _G.GameTooltip then
                 _G.GameTooltip:SetOwner(btn, "ANCHOR_TOP")
@@ -2319,7 +2329,7 @@ function BagsMod:CreateCategoryButtons()
         end)
         btn:SetScript("OnLeave", function()
             if self.db.activeCategory ~= cat.id then
-                btn:SetBackdropBorderColor(0.25, 0.25, 0.25, 1.0)
+                btn:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
             end
             if _G.GameTooltip then _G.GameTooltip:Hide() end
         end)
@@ -2403,13 +2413,13 @@ function BagsMod:UpdateCategoryButtonStyles()
         end
 
         if catId == active then
-            btn:SetBackdropColor(0.15, 0.35, 0.6, 0.9)
-            btn:SetBackdropBorderColor(0.3, 0.6, 1.0, 1.0)
-            if btn.label then btn.label:SetTextColor(1, 1, 1, 1) end
+            btn:SetBackdropColor(0.15, 0.35, 0.60, 0.90)
+            btn:SetBackdropBorderColor(0.30, 0.60, 1.0, 1.0)
+            if btn.label then btn.label:SetTextColor(0.94, 0.96, 1.0, 1) end
         else
-            btn:SetBackdropColor(0.08, 0.08, 0.08, 0.8)
-            btn:SetBackdropBorderColor(0.22, 0.22, 0.22, 1.0)
-            if btn.label then btn.label:SetTextColor(0.75, 0.75, 0.75, 1) end
+            btn:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+            btn:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
+            if btn.label then btn.label:SetTextColor(0.78, 0.82, 0.87, 1) end
         end
     end
 end
@@ -2515,16 +2525,16 @@ function BagsMod:CreateFooterBar()
     sortBtn:SetPoint("RIGHT", freeText, "LEFT", -8, 0)
     if sortBtn.SetBackdrop then
         sortBtn:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        sortBtn:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
-        sortBtn:SetBackdropBorderColor(0.25, 0.25, 0.25, 1.0)
+        sortBtn:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        sortBtn:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
     local sortHl = sortBtn:CreateTexture(nil, "HIGHLIGHT")
     sortHl:SetAllPoints(sortBtn)
-    sortHl:SetColorTexture(1, 1, 1, 0.15)
+    sortHl:SetColorTexture(1.0, 0.82, 0.0, 0.12)
     sortBtn:SetHighlightTexture(sortHl)
 
     local sortText = sortBtn:CreateFontString(nil, "OVERLAY")
@@ -2547,7 +2557,7 @@ function BagsMod:CreateFooterBar()
             b:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
         end
         if b.SetBackdropColor then
-            b:SetBackdropColor(0.2, 0.2, 0.2, 0.95)
+            b:SetBackdropColor(0.14, 0.14, 0.14, 0.95)
         end
         if _G.GameTooltip then
             _G.GameTooltip:SetOwner(b, "ANCHOR_TOP")
@@ -2559,10 +2569,10 @@ function BagsMod:CreateFooterBar()
     end)
     sortBtn:SetScript("OnLeave", function(b)
         if b.SetBackdropBorderColor then
-            b:SetBackdropBorderColor(0.25, 0.25, 0.25, 1.0)
+            b:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
         end
         if b.SetBackdropColor then
-            b:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
+            b:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
         end
         if _G.GameTooltip then
             _G.GameTooltip:Hide()
@@ -2576,16 +2586,16 @@ function BagsMod:CreateFooterBar()
     junkBtn:SetPoint("RIGHT", sortBtn, "LEFT", -6, 0)
     if junkBtn.SetBackdrop then
         junkBtn:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        junkBtn:SetBackdropColor(0.4, 0.1, 0.1, 0.8)
-        junkBtn:SetBackdropBorderColor(0.8, 0.2, 0.2, 1.0)
+        junkBtn:SetBackdropColor(0.20, 0.06, 0.06, 0.90)
+        junkBtn:SetBackdropBorderColor(0.80, 0.20, 0.20, 1.0)
     end
     local junkHl = junkBtn:CreateTexture(nil, "HIGHLIGHT")
     junkHl:SetAllPoints(junkBtn)
-    junkHl:SetColorTexture(1, 1, 1, 0.15)
+    junkHl:SetColorTexture(1, 1, 1, 0.12)
     junkBtn:SetHighlightTexture(junkHl)
 
     local junkText = junkBtn:CreateFontString(nil, "OVERLAY")
@@ -2599,10 +2609,10 @@ function BagsMod:CreateFooterBar()
     end)
     junkBtn:SetScript("OnEnter", function(b)
         if b.SetBackdropBorderColor then
-            b:SetBackdropBorderColor(1.0, 0.4, 0.4, 1.0)
+            b:SetBackdropBorderColor(1.0, 0.40, 0.40, 1.0)
         end
         if b.SetBackdropColor then
-            b:SetBackdropColor(0.5, 0.15, 0.15, 0.95)
+            b:SetBackdropColor(0.30, 0.09, 0.09, 0.95)
         end
         if _G.GameTooltip then
             _G.GameTooltip:SetOwner(b, "ANCHOR_TOP")
@@ -2614,10 +2624,10 @@ function BagsMod:CreateFooterBar()
     end)
     junkBtn:SetScript("OnLeave", function(b)
         if b.SetBackdropBorderColor then
-            b:SetBackdropBorderColor(0.8, 0.2, 0.2, 1.0)
+            b:SetBackdropBorderColor(0.80, 0.20, 0.20, 1.0)
         end
         if b.SetBackdropColor then
-            b:SetBackdropColor(0.4, 0.1, 0.1, 0.8)
+            b:SetBackdropColor(0.20, 0.06, 0.06, 0.90)
         end
         if _G.GameTooltip then
             _G.GameTooltip:Hide()

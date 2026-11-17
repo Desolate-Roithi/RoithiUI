@@ -3,18 +3,18 @@ if ns.skipLoad then return end
 local RoithiUI = _G.RoithiUI
 
 local defaultSettings = {
-    activeBorderColor = { r = 0.2, g = 0.8, b = 0.2, a = 1 },
-    borderColor = { r = 0.2, g = 0.2, b = 0.2, a = 1 },
+    activeBorderColor = { r = 0.20, g = 0.90, b = 0.60, a = 1 },
+    borderColor = { r = 0.20, g = 0.20, b = 0.20, a = 1 },
     buttonSize = 36,
     disabledSpells = {},
     enabled = true,
-    font = "Friz Quadrata TT",
+    font = "Roithi Thick",
     fontSize = 11,
     orientation = "HORIZONTAL",
     point = "BOTTOM",
     selectedCategory = "earth",
     selectedSpells = {},
-    selectionBorderColor = { r = 1, g = 0.85, b = 0, a = 1 },
+    selectionBorderColor = { r = 1.0, g = 0.82, b = 0.0, a = 1 },
     showAir = true,
     showCooldown = true,
     showDuration = true,

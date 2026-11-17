@@ -3,16 +3,16 @@ if ns.skipLoad then return end
 local RoithiUI = _G.RoithiUI
 
 local defaultSettings = {
-    backgroundColor = { r = 0.03, g = 0.045, b = 0.05, a = 0.65 },
+    backgroundColor = { r = 0.05, g = 0.05, b = 0.05, a = 0.75 },
     backgroundPaddingX = 4,
     backgroundPaddingY = 4,
-    borderColor = { r = 0.15, g = 0.15, b = 0.15, a = 1 },
+    borderColor = { r = 0.20, g = 0.20, b = 0.20, a = 1 },
     borderSize = 1,
     buttonDockPosition = "INSIDE_TOP_RIGHT",
     chatIconSize = 16,
     clampToScreen = false,
-    editBoxBgColor = { r = 0.05, g = 0.065, b = 0.08, a = 1 },
-    editBoxBorderColor = { r = 0.2, g = 0.2, b = 0.2, a = 1 },
+    editBoxBgColor = { r = 0.05, g = 0.05, b = 0.05, a = 1 },
+    editBoxBorderColor = { r = 0.20, g = 0.20, b = 0.20, a = 1 },
     editBoxHeight = 24,
     editBoxPosition = "INSIDE",
     enabled = true,

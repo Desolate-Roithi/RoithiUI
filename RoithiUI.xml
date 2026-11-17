@@ -7,6 +7,9 @@
     
     <!-- Core -->
     <Script file="Core/Init.lua"/>
+    <Script file="Core/Theme.lua"/>
+    <Script file="Core/Migrations.lua"/>
+    <Script file="Core/SettingsShell.lua"/>
     <Script file="Core/ModuleManager.lua"/>
     <Script file="Core/OptionsEngine.lua"/>
     <Script file="Core/Utils.lua"/>

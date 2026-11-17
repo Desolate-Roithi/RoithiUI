@@ -583,25 +583,22 @@ function MinimapMod:CreateFlyoutTrigger()
     ft:SetSize(30, 12)
     if ft.SetBackdrop then
         ft:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-            edgeFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        ft:SetBackdropColor(0.08, 0.08, 0.08, 0.8)
-        ft:SetBackdropBorderColor(0.2, 0.5, 0.9, 0.8)
+        ft:SetBackdropColor(0.15, 0.35, 0.60, 0.90)
+        ft:SetBackdropBorderColor(0.30, 0.60, 1.00, 1.0)
     end
 
-    local text = ft:CreateFontString(nil, "OVERLAY")
-    local utils = ns.Utils or (_G.RoithiUI and _G.RoithiUI.Utils)
-    if utils and utils.ApplyTypography then
-        utils.ApplyTypography(text, "Friz Quadrata TT", 8, "OUTLINE", false, "Friz Quadrata TT")
+    for dotIdx = -1, 1 do
+        local dot = ft:CreateTexture(nil, "OVERLAY")
+        if dot.SetSize then dot:SetSize(2, 2) end
+        if dot.SetPoint then dot:SetPoint("CENTER", ft, "CENTER", dotIdx * 5, 0) end
+        if dot.SetColorTexture then
+            dot:SetColorTexture(0.20, 0.80, 1.00, 1.0)
+        end
     end
-    text:SetPoint("CENTER", ft, "CENTER", 0, 0)
-    text:SetText("•••")
-    if text.SetTextColor then
-        text:SetTextColor(0.4, 0.8, 1, 1)
-    end
-    ft.arrow = text
 
     ft:SetScript("OnEnter", function()
         self:OnBarEnter()
@@ -629,24 +626,24 @@ function MinimapMod:CreateAddonBarExpander()
     end
     if expander.SetBackdrop then
         expander:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-            edgeFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        expander:SetBackdropColor(0.05, 0.05, 0.05, 0.8)
-        expander:SetBackdropBorderColor(0.2, 0.2, 0.2, 1)
+        expander:SetBackdropColor(0.05, 0.05, 0.05, 0.85)
+        expander:SetBackdropBorderColor(0.20, 0.20, 0.20, 1)
     end
 
     local text = expander:CreateFontString(nil, "OVERLAY")
     local utils = ns.Utils or (_G.RoithiUI and _G.RoithiUI.Utils)
     if utils and utils.ApplyTypography then
-        utils.ApplyTypography(text, "Friz Quadrata TT", 10, "OUTLINE", false, "Friz Quadrata TT")
+        utils.ApplyTypography(text, "Roithi Thick", 10, "OUTLINE", false, "Roithi Thick")
     end
     if text.SetJustifyH then text:SetJustifyH("CENTER") end
     if text.SetJustifyV then text:SetJustifyV("MIDDLE") end
     text:SetPoint("CENTER", expander, "CENTER", 0, -1)
     if text.SetTextColor then
-        text:SetTextColor(0.8, 0.8, 0.8, 1)
+        text:SetTextColor(0.78, 0.82, 0.87, 1)
     end
     local isExpanded = self.db.addonBarExpanded ~= false
     text:SetText(isExpanded and "v" or "^")
@@ -748,8 +745,10 @@ function MinimapMod:CreateAddonBar()
     local key = "addonBar"
 
     LibRoithi.mixins:CreateBackdrop(bar)
-    local bg = self.db.addonBarBgColor or { r = 0, g = 0, b = 0, a = 0.6 }
+    local bg = self.db.addonBarBgColor or { r = 0.05, g = 0.05, b = 0.05, a = 0.85 }
     bar:SetBackdropColor(bg.r, bg.g, bg.b, bg.a)
+    local br = self.db.borderColor or { r = 0.20, g = 0.20, b = 0.20, a = 1.0 }
+    bar:SetBackdropBorderColor(br.r, br.g, br.b, br.a or 1.0)
 
     self.addonBar = bar
     self.bar = bar

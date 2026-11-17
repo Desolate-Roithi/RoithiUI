@@ -41,7 +41,8 @@ local function PruneTable(tbl, defaultTbl)
 
     for k, v in pairs(tbl) do
         local keyStr = tostring(k)
-        if k ~= "tempImportString" and k ~= "migratedTypography" and k ~= "IndicatorTestMode" and not keyStr:match("^temp") then
+        -- [MIGRATION:TEMPORARY:Typography,ObsidianIce] Prune transient/migration flags from exports
+        if k ~= "tempImportString" and k ~= "migratedTypography" and k ~= "migratedObsidianIce" and k ~= "IndicatorTestMode" and not keyStr:match("^temp") then
             local defVal = defaultTbl and defaultTbl[k]
             if type(v) == "table" then
                 local isArray = IsSequentialArray(v) and (defVal == nil or IsSequentialArray(defVal))

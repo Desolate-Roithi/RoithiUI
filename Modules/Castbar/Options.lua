@@ -972,7 +972,7 @@ if LEM then
                 local c = db.colors and db.colors.cast or { 1, 1, 0, 1 }
                 if bar.SetStatusBarColor then bar:SetStatusBarColor(c[1], c[2], c[3], 1) end
                 if bar.Background then
-                    if bar.Background.SetColorTexture then bar.Background:SetColorTexture(0, 0, 0, 0.5) end
+                    if bar.Background.SetColorTexture then bar.Background:SetColorTexture(0.05, 0.05, 0.05, 0.85) end
                     if bar.Background.Show then bar.Background:Show() end
                 end
                 if bar.Icon then

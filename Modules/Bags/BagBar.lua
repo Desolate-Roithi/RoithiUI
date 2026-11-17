@@ -361,18 +361,18 @@ function BagsMod:CreateBagBarExpander()
 
     if expander.SetBackdrop then
         expander:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-            edgeFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        expander:SetBackdropColor(0.05, 0.05, 0.05, 0.8)
-        expander:SetBackdropBorderColor(0.2, 0.2, 0.2, 1)
+        expander:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        expander:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
 
     local text = expander:CreateFontString(nil, "OVERLAY")
     local utils = ns.Utils or (_G.RoithiUI and _G.RoithiUI.Utils)
     if utils and utils.ApplyTypography then
-        utils.ApplyTypography(text, "Friz Quadrata TT", 10, "OUTLINE", false, "Friz Quadrata TT")
+        utils.ApplyTypography(text, "Roithi Thick", 10, "OUTLINE", false, "Roithi Thick")
     end
     text:ClearAllPoints()
     text:SetPoint("CENTER", expander, "CENTER", 0, 0)
@@ -846,7 +846,7 @@ function BagsMod:UpdateBagBarLayout()
             if not self.reagentSeparator and self.bagBarFrame then
                 local sep = self.bagBarFrame:CreateTexture(nil, "OVERLAY")
                 if sep.SetColorTexture then
-                    sep:SetColorTexture(0.4, 0.4, 0.4, 0.8)
+                    sep:SetColorTexture(0.20, 0.20, 0.20, 1.0)
                 end
                 self.reagentSeparator = sep
             end

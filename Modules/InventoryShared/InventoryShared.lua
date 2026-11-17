@@ -289,7 +289,7 @@ function Shared.ApplyFont(mod, fontString, defaultSize, customSizeKey, defaultOu
     local showShadow = (db.showFontShadow == true)
     local utils = ns.Utils or (RoithiUI and RoithiUI.Utils)
     if utils and utils.ApplyTypography then
-        utils.ApplyTypography(fontString, fontFace, size, outline, showShadow, "Friz Quadrata TT")
+        utils.ApplyTypography(fontString, fontFace, size, outline, showShadow, "Expressway")
     end
     if fontString.IsObjectType and fontString:IsObjectType("FontString") and fontString.SetDrawLayer then
         fontString:SetDrawLayer("OVERLAY", 7)
@@ -302,16 +302,16 @@ function Shared.CreateFlatButton(parent, width, height, text, fontMod, fontSize,
     btn:SetSize(width or 64, height or 20)
     if btn.SetBackdrop then
         btn:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        btn:SetBackdropColor(0.12, 0.12, 0.12, 0.9)
-        btn:SetBackdropBorderColor(0.28, 0.28, 0.28, 1.0)
+        btn:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        btn:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
     end
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints(btn)
-    hl:SetColorTexture(1, 1, 1, 0.14)
+    hl:SetColorTexture(1.00, 0.82, 0.00, 0.12)
     btn:SetHighlightTexture(hl)
 
     local label = btn:CreateFontString(nil, "OVERLAY")
@@ -321,7 +321,7 @@ function Shared.CreateFlatButton(parent, width, height, text, fontMod, fontSize,
     if label.SetJustifyH then label:SetJustifyH("CENTER") end
     if label.SetWordWrap then label:SetWordWrap(false) end
     label:SetText(text or "")
-    label:SetTextColor(0.9, 0.9, 0.9, 1)
+    label:SetTextColor(0.93, 0.95, 0.98, 1.00)
     btn.label = label
     return btn
 end

@@ -127,8 +127,8 @@ local function Shared(self, unit)
         edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 }
     })
-    self:SetBackdropColor(0.1, 0.1, 0.1, 1)
-    self:SetBackdropBorderColor(0, 0, 0, 1)
+    self:SetBackdropColor(0.05, 0.05, 0.05, 0.90)
+    self:SetBackdropBorderColor(0.20, 0.20, 0.20, 1)
 
     -- 3. Health (SafeHealth)
     local Health = CreateFrame("StatusBar", nil, self)

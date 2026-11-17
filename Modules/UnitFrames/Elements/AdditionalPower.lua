@@ -19,11 +19,13 @@ function UF:CreateAdditionalPower(frame)
     addPower:SetStatusBarTexture(LSM:Fetch("statusbar", "Solid") or "Interface\\TargetingFrame\\UI-StatusBar")
 
     LibRoithi.mixins:CreateBackdrop(addPower)
+    if addPower.SetBackdropColor then addPower:SetBackdropColor(0.05, 0.05, 0.05, 0.90) end
+    if addPower.SetBackdropBorderColor then addPower:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0) end
 
     local bg = addPower:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetTexture(LSM:Fetch("statusbar", "Solid") or "Interface\\TargetingFrame\\UI-StatusBar")
-    bg:SetVertexColor(0.1, 0.1, 0.1)
+    bg:SetVertexColor(0.05, 0.05, 0.05)
     addPower.bg = bg
 
     frame.AdditionalPower = addPower
@@ -43,7 +45,7 @@ function UF:CreateAdditionalPower(frame)
                 addPower:Show()
                 addPower:SetMinMaxValues(0, 100)
                 addPower:SetValue(100)
-                addPower:SetStatusBarColor(0, 0.5, 1) -- Visual Indication
+                addPower:SetStatusBarColor(0.20, 0.60, 1.0) -- Visual Indication
                 if frame.UpdateAdditionalPowerLayout then frame.UpdateAdditionalPowerLayout() end
             else
                 local pType = UnitPowerType("player")
@@ -61,7 +63,7 @@ function UF:CreateAdditionalPower(frame)
                         addPower:Show()
                         addPower:SetMinMaxValues(0, maxMana)
                         addPower:SetValue(curMana)
-                        addPower:SetStatusBarColor(0, 0.5, 1) -- Mana Blue
+                        addPower:SetStatusBarColor(0.20, 0.60, 1.0) -- Mana CobaltFill
 
                         -- Ensure visibility affects layout
                         if frame.UpdateAdditionalPowerLayout and not frame.isInEditMode then

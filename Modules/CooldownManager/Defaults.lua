@@ -3,7 +3,7 @@ if ns.skipLoad then return end
 local RoithiUI = _G.RoithiUI
 
 local defaultSettings = {
-    borderColor = { r = 0, g = 0, b = 0, a = 1 },
+    borderColor = { r = 0.20, g = 0.20, b = 0.20, a = 1.0 },
     borderSize = 1,
     centerIncompleteRows = true,
     cooldownAnchor = "CENTER",
@@ -23,8 +23,8 @@ local defaultSettings = {
     viewers = {
         BuffBar = {
             overrideGlobal = false,
-            barColor = { r = 0.2, g = 0.6, b = 1.0, a = 1 },
-            barBgColor = { r = 0.1, g = 0.1, b = 0.1, a = 0.8 },
+            barColor = { r = 0.20, g = 0.60, b = 1.0, a = 1 },
+            barBgColor = { r = 0.05, g = 0.05, b = 0.05, a = 0.85 },
             barHeight = 27,
             barWidth = 185,
             enabled = true,

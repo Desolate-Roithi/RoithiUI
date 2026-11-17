@@ -5,7 +5,7 @@ local RoithiUI = _G.RoithiUI
 local defaultSettings = {
     addonBarAttached = true,
     addonBarAutohide = false,
-    addonBarBgColor = { r = 0, g = 0, b = 0, a = 0.6 },
+    addonBarBgColor = { r = 0.05, g = 0.05, b = 0.05, a = 0.85 },
     addonBarBreakpoint = 6,
     addonBarButtonOrder = {},
     addonBarButtonSize = 30,
@@ -25,7 +25,7 @@ local defaultSettings = {
     borderColor = { r = 0.2, g = 0.2, b = 0.2, a = 1 },
     borderSize = 1,
     container = { point = "TOPRIGHT", x = -10, y = -10 },
-    dataTextBgColor = { r = 0.05, g = 0.05, b = 0.05, a = 0.6 },
+    dataTextBgColor = { r = 0.05, g = 0.05, b = 0.05, a = 0.85 },
     dataTextLeftFontSize = 12,
     dataTextLeftType = "FPS",
     dataTextLeftX = 4,

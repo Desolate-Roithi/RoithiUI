@@ -1208,8 +1208,8 @@ function AB:UpdateOverlayContainment(button)
         local rawChecked = button.GetChecked and button:GetChecked()
 
         if IsNonSecretTrue(isEquipped) or IsNonSecretTrue(rawChecked) then
-            -- Crisp 1px green border for equipped items and active stances/auras, perfectly fitting the frame
-            btnBg:SetBackdropBorderColor(0.2, 0.9, 0.2, 1.0)
+            -- Crisp 1px CompleteMint border for equipped items and active stances/auras
+            btnBg:SetBackdropBorderColor(0.20, 0.90, 0.60, 1.0)
         else
             local bc = self.db and self.db.borderColor or { r = 0.2, g = 0.2, b = 0.2, a = 1.0 }
             btnBg:SetBackdropBorderColor(bc.r, bc.g, bc.b, bc.a)

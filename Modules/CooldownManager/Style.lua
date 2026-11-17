@@ -148,10 +148,10 @@ function CDM:StyleItemFrame(viewerKey, itemFrame)
         end
     end
 
-    local c = self.db.borderColor or { r = 0, g = 0, b = 0, a = 1.0 }
+    local c = self.db.borderColor or { r = 0.20, g = 0.20, b = 0.20, a = 1.0 }
     if bg.SetBackdropColor then bg:SetBackdropColor(0, 0, 0, 0) end
     if bg.SetBackdropBorderColor then
-        bg:SetBackdropBorderColor(c.r or 0, c.g or 0, c.b or 0, c.a or 1.0)
+        bg:SetBackdropBorderColor(c.r or 0.20, c.g or 0.20, c.b or 0.20, c.a or 1.0)
     end
     if bg.Show then bg:Show() end
 
@@ -428,7 +428,7 @@ function CDM:StyleItemFrame(viewerKey, itemFrame)
                         bar.BarBG:SetAllPoints(bar)
                     end
                     if bar.BarBG.SetTexture then bar.BarBG:SetTexture(flatTex) end
-                    local bgC = (vConf and vConf.barBgColor) or { r = 0.1, g = 0.1, b = 0.1, a = 0.8 }
+                    local bgC = (vConf and vConf.barBgColor) or { r = 0.05, g = 0.05, b = 0.05, a = 0.85 }
                     if bar.BarBG.SetVertexColor then
                         bar.BarBG:SetVertexColor(bgC.r, bgC.g, bgC.b, bgC.a or 0.8)
                     end

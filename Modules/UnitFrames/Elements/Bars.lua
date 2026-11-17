@@ -43,11 +43,13 @@ function UF:CreatePowerBar(frame)
     power:SetStatusBarTexture(LSM:Fetch("statusbar", "Solid") or "Interface\\TargetingFrame\\UI-StatusBar")
 
     LibRoithi.mixins:CreateBackdrop(power)
+    if power.SetBackdropColor then power:SetBackdropColor(0.05, 0.05, 0.05, 0.90) end
+    if power.SetBackdropBorderColor then power:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0) end
 
     local bg = power:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetTexture(LSM:Fetch("statusbar", "Solid") or "Interface\\TargetingFrame\\UI-StatusBar")
-    bg:SetVertexColor(0.1, 0.1, 0.1)
+    bg:SetVertexColor(0.05, 0.05, 0.05)
     power.bg = bg
 
     -- Title for Edit Mode
@@ -121,7 +123,7 @@ function UF:CreatePowerBar(frame)
             if UnitExists(frame.unit) then
                 if frame.UpdatePowerLayout then frame.UpdatePowerLayout() end
                 -- Force color update
-                if power.SetStatusBarColor then power:SetStatusBarColor(0, 0, 1) end -- Reset? No.
+                if power.SetStatusBarColor then power:SetStatusBarColor(0.20, 0.60, 1.0) end
                 -- Just let next update handle it or force one.
                 if power:GetScript("OnShow") then power:GetScript("OnShow")(power) end
             else
@@ -158,7 +160,7 @@ function UF:CreatePowerBar(frame)
         if power.isInEditMode then
             power:SetMinMaxValues(0, 100)
             power:SetValue(100)
-            power:SetStatusBarColor(0, 0, 1)
+            power:SetStatusBarColor(0.20, 0.60, 1.0)
             if power.Text then power.Text:Show() end
             return
         end
@@ -210,7 +212,7 @@ function UF:CreatePowerBar(frame)
                 sType, sToken))
             if not DefaultPowerColors["RAGE"] then RoithiUI:Log("DefaultPowerColors[RAGE] is missing!") end
 
-            power:SetStatusBarColor(0, 0, 1) -- Fallback Blue
+            power:SetStatusBarColor(0.20, 0.60, 1.0) -- Fallback Blue
         end
     end
     power.UpdatePower = UpdatePower

@@ -1029,11 +1029,11 @@ function ChatMod:UpdateBackgroundStyle()
 
     self.bgPanel:Show()
     local bg = self.db.backgroundColor or self.defaultSettings.backgroundColor
-    self.bgPanel:SetBackdropColor(bg.r or 0.03, bg.g or 0.045, bg.b or 0.05, bg.a or 0.65)
+    self.bgPanel:SetBackdropColor(bg.r or 0.05, bg.g or 0.05, bg.b or 0.05, bg.a or 0.75)
 
     if self.db.showBorder then
         local border = self.db.borderColor or self.defaultSettings.borderColor
-        self.bgPanel:SetBackdropBorderColor(border.r or 0.15, border.g or 0.15, border.b or 0.15, border.a or 1.0)
+        self.bgPanel:SetBackdropBorderColor(border.r or 0.20, border.g or 0.20, border.b or 0.20, border.a or 1.0)
     else
         self.bgPanel:SetBackdropBorderColor(0, 0, 0, 0)
     end
@@ -1608,12 +1608,12 @@ function ChatMod:SkinScrollToBottomButton(btn)
         bg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1))
         bg:EnableMouse(false)
         LibRoithi.mixins:CreateBackdrop(bg)
-        bg:SetBackdropColor(0.08, 0.11, 0.14, 0.85)
-        bg:SetBackdropBorderColor(0.25, 0.25, 0.25, 0.8)
+        bg:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        bg:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
         st.backdrop = bg
     end
 
-    -- Clean golden downward chevron icon
+    -- Clean downward chevron icon
     if not st.arrow then
         local arrow = btn:CreateTexture(nil, "ARTWORK")
         arrow:SetPoint("CENTER", btn, "CENTER", 0, 0)
@@ -1621,7 +1621,7 @@ function ChatMod:SkinScrollToBottomButton(btn)
         local hasChevron = _G.C_Texture and _G.C_Texture.GetAtlasInfo and _G.C_Texture.GetAtlasInfo("uitools-icon-chevron-down")
         if hasChevron and arrow.SetAtlas then
             arrow:SetAtlas("uitools-icon-chevron-down")
-            if arrow.SetVertexColor then arrow:SetVertexColor(1, 0.82, 0, 1) end
+            if arrow.SetVertexColor then arrow:SetVertexColor(0.78, 0.82, 0.87, 1) end
         else
             arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollEnd-Up")
             arrow:SetTexCoord(0.33, 0.67, 0.33, 0.67)
@@ -1947,8 +1947,8 @@ function ChatMod:UpdateEditBoxStyle(eb)
     local cfgBg = self.db.editBoxBgColor or self.defaultSettings.editBoxBgColor
     local cfgBorder = self.db.editBoxBorderColor or self.defaultSettings.editBoxBorderColor
     if bg then
-        bg:SetBackdropColor(cfgBg.r or 0.05, cfgBg.g or 0.065, cfgBg.b or 0.08, cfgBg.a or 0.9)
-        bg:SetBackdropBorderColor(cfgBorder.r or 0.2, cfgBorder.g or 0.2, cfgBorder.b or 0.2, cfgBorder.a or 1.0)
+        bg:SetBackdropColor(cfgBg.r or 0.05, cfgBg.g or 0.05, cfgBg.b or 0.05, cfgBg.a or 1.0)
+        bg:SetBackdropBorderColor(cfgBorder.r or 0.20, cfgBorder.g or 0.20, cfgBorder.b or 0.20, cfgBorder.a or 1.0)
     end
     local ebHeight = self.db.editBoxHeight or 24
     if eb.SetHeight then
@@ -2016,8 +2016,8 @@ function ChatMod:SkinEditBox(eb, cf, idx)
 
         local cfgBg = self.db.editBoxBgColor or self.defaultSettings.editBoxBgColor
         local cfgBorder = self.db.editBoxBorderColor or self.defaultSettings.editBoxBorderColor
-        bg:SetBackdropColor(cfgBg.r or 0.05, cfgBg.g or 0.065, cfgBg.b or 0.08, cfgBg.a or 0.9)
-        bg:SetBackdropBorderColor(cfgBorder.r or 0.2, cfgBorder.g or 0.2, cfgBorder.b or 0.2, cfgBorder.a or 1.0)
+        bg:SetBackdropColor(cfgBg.r or 0.05, cfgBg.g or 0.05, cfgBg.b or 0.05, cfgBg.a or 1.0)
+        bg:SetBackdropBorderColor(cfgBorder.r or 0.20, cfgBorder.g or 0.20, cfgBorder.b or 0.20, cfgBorder.a or 1.0)
         editBoxBackdrops[eb] = bg
     end
 
@@ -2188,11 +2188,9 @@ function ChatMod:UpdateTabVisuals(tab, isSelected)
 
     if tabText and tabText.SetTextColor then
         if isSel then
-            -- Selected tab: bright gold highlight text
-            tabText:SetTextColor(1.0, 0.85, 0.35, 1.0)
+            tabText:SetTextColor(0.94, 0.96, 1.0, 1.0)
         else
-            -- Inactive tab: muted gray text
-            tabText:SetTextColor(0.65, 0.65, 0.65, 0.8)
+            tabText:SetTextColor(0.78, 0.82, 0.87, 0.85)
         end
     end
 
@@ -2201,22 +2199,22 @@ function ChatMod:UpdateTabVisuals(tab, isSelected)
         local borderColor = self.db.borderColor or self.defaultSettings.borderColor
 
         if isSel then
-            -- Selected tab: distinct elevated dark fill with bright gold top accent line
-            texs.bg:SetColorTexture(0.08, 0.11, 0.14, 0.85)
+            -- Selected tab: ObsidianMuted surface with Cobalt top accent line
+            texs.bg:SetColorTexture(0.10, 0.10, 0.10, 0.90)
             texs.top:SetHeight(2)
-            texs.top:SetColorTexture(1.0, 0.82, 0.0, 1.0)
+            texs.top:SetColorTexture(0.30, 0.60, 1.00, 1.0)
             texs.bottom:SetColorTexture(0, 0, 0, 0)
-            texs.left:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.8)
-            texs.right:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.8)
+            texs.left:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.9)
+            texs.right:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.9)
         else
-            -- Inactive tab: subtle, muted
-            texs.bg:SetColorTexture(bgColor.r or 0.03, bgColor.g or 0.045, bgColor.b or 0.05, 0.35)
+            -- Inactive tab: subtle ObsidianSurface
+            texs.bg:SetColorTexture(bgColor.r or 0.05, bgColor.g or 0.05, bgColor.b or 0.05, 0.45)
             texs.top:SetHeight(1)
-            texs.top:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.4)
+            texs.top:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.5)
             texs.bottom:SetHeight(1)
-            texs.bottom:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.4)
-            texs.left:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.3)
-            texs.right:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.3)
+            texs.bottom:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.5)
+            texs.left:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.4)
+            texs.right:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.4)
         end
     end
 end
@@ -2483,55 +2481,55 @@ function ChatMod:UpdateNewTabButton(dock, lastTab)
         local bg = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
         bg:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
         bg:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
-        bg:SetColorTexture(bgColor.r or 0.03, bgColor.g or 0.045, bgColor.b or 0.05, 0.35)
+        bg:SetColorTexture(bgColor.r or 0.05, bgColor.g or 0.05, bgColor.b or 0.05, 0.45)
         btn.roithiBg = bg
 
         local top = btn:CreateTexture(nil, "BACKGROUND", nil, -7)
         top:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
         top:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
         top:SetHeight(1)
-        top:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.4)
+        top:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.5)
         btn.roithiTop = top
 
         local bottom = btn:CreateTexture(nil, "BACKGROUND", nil, -7)
         bottom:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
         bottom:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
         bottom:SetHeight(1)
-        bottom:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.4)
+        bottom:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.5)
         btn.roithiBottom = bottom
 
         local left = btn:CreateTexture(nil, "BACKGROUND", nil, -7)
         left:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
         left:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
         left:SetWidth(1)
-        left:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.3)
+        left:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.4)
         btn.roithiLeft = left
 
         local right = btn:CreateTexture(nil, "BACKGROUND", nil, -7)
         right:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 0, 0)
         right:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
         right:SetWidth(1)
-        right:SetColorTexture(borderColor.r or 0.15, borderColor.g or 0.15, borderColor.b or 0.15, 0.3)
+        right:SetColorTexture(borderColor.r or 0.20, borderColor.g or 0.20, borderColor.b or 0.20, 0.4)
         btn.roithiRight = right
 
         -- Razor-sharp geometric vector crossbars
         local hBar = btn:CreateTexture(nil, "ARTWORK")
         hBar:SetSize(8, 2)
         hBar:SetPoint("CENTER", btn, "CENTER", 0, 0)
-        hBar:SetColorTexture(0.65, 0.65, 0.65, 0.8)
+        hBar:SetColorTexture(0.78, 0.82, 0.87, 0.85)
         btn.roithiHBar = hBar
 
         local vBar = btn:CreateTexture(nil, "ARTWORK")
         vBar:SetSize(2, 8)
         vBar:SetPoint("CENTER", btn, "CENTER", 0, 0)
-        vBar:SetColorTexture(0.65, 0.65, 0.65, 0.8)
+        vBar:SetColorTexture(0.78, 0.82, 0.87, 0.85)
         btn.roithiVBar = vBar
 
         btn:SetScript("OnEnter", function(b)
-            if b.roithiBg then b.roithiBg:SetColorTexture(0.08, 0.11, 0.14, 0.85) end
+            if b.roithiBg then b.roithiBg:SetColorTexture(0.10, 0.10, 0.10, 0.90) end
             if b.roithiTop then b.roithiTop:SetColorTexture(1.0, 0.82, 0.0, 1.0) b.roithiTop:SetHeight(2) end
-            if b.roithiHBar then b.roithiHBar:SetColorTexture(1.0, 0.85, 0.35, 1.0) end
-            if b.roithiVBar then b.roithiVBar:SetColorTexture(1.0, 0.85, 0.35, 1.0) end
+            if b.roithiHBar then b.roithiHBar:SetColorTexture(1.0, 0.82, 0.0, 1.0) end
+            if b.roithiVBar then b.roithiVBar:SetColorTexture(1.0, 0.82, 0.0, 1.0) end
             if _G.GameTooltip then
                 _G.GameTooltip:SetOwner(b, "ANCHOR_TOP")
                 _G.GameTooltip:SetText(L["Create New Chat Tab"] or "Create New Chat Tab", 1, 1, 1)
@@ -2542,10 +2540,10 @@ function ChatMod:UpdateNewTabButton(dock, lastTab)
         btn:SetScript("OnLeave", function(b)
             local curBg = ChatMod.db.backgroundColor or ChatMod.defaultSettings.backgroundColor
             local curBorder = ChatMod.db.borderColor or ChatMod.defaultSettings.borderColor
-            if b.roithiBg then b.roithiBg:SetColorTexture(curBg.r or 0.03, curBg.g or 0.045, curBg.b or 0.05, 0.35) end
-            if b.roithiTop then b.roithiTop:SetColorTexture(curBorder.r or 0.15, curBorder.g or 0.15, curBorder.b or 0.15, 0.4) b.roithiTop:SetHeight(1) end
-            if b.roithiHBar then b.roithiHBar:SetColorTexture(0.65, 0.65, 0.65, 0.8) end
-            if b.roithiVBar then b.roithiVBar:SetColorTexture(0.65, 0.65, 0.65, 0.8) end
+            if b.roithiBg then b.roithiBg:SetColorTexture(curBg.r or 0.05, curBg.g or 0.05, curBg.b or 0.05, 0.45) end
+            if b.roithiTop then b.roithiTop:SetColorTexture(curBorder.r or 0.20, curBorder.g or 0.20, curBorder.b or 0.20, 0.5) b.roithiTop:SetHeight(1) end
+            if b.roithiHBar then b.roithiHBar:SetColorTexture(0.78, 0.82, 0.87, 0.85) end
+            if b.roithiVBar then b.roithiVBar:SetColorTexture(0.78, 0.82, 0.87, 0.85) end
             if _G.GameTooltip and _G.GameTooltip.Hide then _G.GameTooltip:Hide() end
         end)
         btn:SetScript("OnClick", function()
@@ -3263,36 +3261,43 @@ function ChatMod:GetOrCreateChatCopyWindow()
     win:SetScript("OnDragStart", function(f) if f.StartMoving then f:StartMoving() end end)
     win:SetScript("OnDragStop", function(f) if f.StopMovingOrSizing then f:StopMovingOrSizing() end end)
 
-    LibRoithi.mixins:CreateBackdrop(win)
-    win:SetBackdropColor(0.04, 0.05, 0.07, 0.95)
-    win:SetBackdropBorderColor(0.2, 0.2, 0.2, 1.0)
+    if ns.UI and ns.UI.CreateWindowChrome then
+        local chrome = ns.UI.CreateWindowChrome(win, "RoithiUI", L["Copy Chat"] or "Copy Chat")
+        win.title = chrome and chrome.title
+        win.sub = chrome and chrome.subtitle
+        win.closeBtn = chrome and chrome.closeBtn
+    else
+        LibRoithi.mixins:CreateBackdrop(win)
+        win:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+        win:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
+    end
 
     if _G.UISpecialFrames then
         table.insert(_G.UISpecialFrames, "RoithiChatCopyWindow")
     end
 
-    -- Title
-    local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormalMed2")
-    title:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -10)
-    title:SetText(L["Copy Chat"] or "Copy Chat")
-    win.title = title
+    if not win.title then
+        local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormalMed2")
+        title:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -10)
+        title:SetText(L["Copy Chat"] or "Copy Chat")
+        win.title = title
 
-    -- Subtitle / instruction
-    local sub = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    sub:SetPoint("LEFT", title, "RIGHT", 10, 0)
-    sub:SetText("(" .. (L["Ctrl+C to Copy | ESC to Close"] or "Ctrl+C to Copy | ESC to Close") .. ")")
-    win.sub = sub
+        local sub = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        sub:SetPoint("LEFT", title, "RIGHT", 10, 0)
+        sub:SetText("(" .. (L["Ctrl+C to Copy | ESC to Close"] or "Ctrl+C to Copy | ESC to Close") .. ")")
+        win.sub = sub
 
-    -- Close button (top right)
-    local closeBtn = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -4)
-    closeBtn:SetScript("OnClick", function() win:Hide() end)
-    win.closeBtn = closeBtn
+        local closeBtn = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+        closeBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -4)
+        closeBtn:SetScript("OnClick", function() win:Hide() end)
+        win.closeBtn = closeBtn
+    end
 
     -- ScrollFrame container
     local scrollArea = CreateFrame("ScrollFrame", "RoithiChatCopyScrollFrame", win, "UIPanelScrollFrameTemplate")
-    scrollArea:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -34)
-    scrollArea:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -32, 40)
+    scrollArea:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -46)
+    scrollArea:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -24, 42)
+    if ns.UI and ns.UI.StyleScrollBar then ns.UI.StyleScrollBar(scrollArea) end
 
     local eb = CreateFrame("EditBox", "RoithiChatCopyEditBox", scrollArea)
     eb:SetMultiLine(true)
@@ -3334,20 +3339,30 @@ function ChatMod:GetOrCreateChatCopyWindow()
     win.scrollArea = scrollArea
 
     -- Bottom action buttons: "Select All" and "Close"
-    local selectAllBtn = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    selectAllBtn:SetSize(100, 22)
-    selectAllBtn:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 12, 10)
-    selectAllBtn:SetText(L["Select All"] or "Select All")
+    local selectAllBtn
+    if ns.UI and ns.UI.CreateButton then
+        selectAllBtn = ns.UI.CreateButton(win, 100, 24, L["Select All"] or "Select All", "Primary", 11)
+    else
+        selectAllBtn = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+        selectAllBtn:SetSize(100, 24)
+        selectAllBtn:SetText(L["Select All"] or "Select All")
+    end
+    selectAllBtn:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 14, 10)
     selectAllBtn:SetScript("OnClick", function()
         eb:SetFocus()
         eb:HighlightText()
     end)
     win.selectAllBtn = selectAllBtn
 
-    local bottomCloseBtn = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    bottomCloseBtn:SetSize(80, 22)
-    bottomCloseBtn:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -12, 10)
-    bottomCloseBtn:SetText(_G.CLOSE or "Close")
+    local bottomCloseBtn
+    if ns.UI and ns.UI.CreateButton then
+        bottomCloseBtn = ns.UI.CreateButton(win, 84, 24, _G.CLOSE or "Close", "Default", 11)
+    else
+        bottomCloseBtn = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+        bottomCloseBtn:SetSize(84, 24)
+        bottomCloseBtn:SetText(_G.CLOSE or "Close")
+    end
+    bottomCloseBtn:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -14, 10)
     bottomCloseBtn:SetScript("OnClick", function() win:Hide() end)
     win.bottomCloseBtn = bottomCloseBtn
 

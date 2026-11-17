@@ -229,11 +229,29 @@ function CDM:PopulateSettingsPanel(panel)
     local RebuildTabs
 
     local modernBtnState = setmetatable({}, { __mode = "k" })
-    local function StyleModernButton(btn, isAccent)
+    local function ApplyRestColors(bg, bState)
+        if bState.active then
+            bg:SetBackdropColor(0.15, 0.35, 0.60, 0.90)
+            bg:SetBackdropBorderColor(0.30, 0.60, 1.00, 1.00)
+        elseif bState.isDestructive then
+            bg:SetBackdropColor(0.20, 0.06, 0.06, 0.90)
+            bg:SetBackdropBorderColor(0.80, 0.20, 0.20, 1.00)
+        elseif bState.isAccent then
+            bg:SetBackdropColor(0.15, 0.35, 0.60, 0.90)
+            bg:SetBackdropBorderColor(0.30, 0.60, 1.00, 1.00)
+        else
+            bg:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+            bg:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
+        end
+    end
+
+    local function StyleModernButton(btn, isAccent, isDestructive)
         if not btn then return end
         local bState = modernBtnState[btn]
         if bState and bState.styled then return end
         bState = bState or {}
+        bState.isAccent = isAccent == true
+        bState.isDestructive = isDestructive == true
         modernBtnState[btn] = bState
         if btn.Left and btn.Left.SetAlpha then btn.Left:SetAlpha(0) end
         if btn.Right and btn.Right.SetAlpha then btn.Right:SetAlpha(0) end
@@ -249,36 +267,26 @@ function CDM:PopulateSettingsPanel(panel)
         local bg = CreateFrame("Frame", nil, btn, "BackdropTemplate")
         bg:SetAllPoints(btn)
         bg:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        if isAccent then
-            bg:SetBackdropColor(0.08, 0.22, 0.32, 0.85)
-            bg:SetBackdropBorderColor(0, 0.7, 0.9, 0.9)
-        else
-            bg:SetBackdropColor(0.08, 0.08, 0.1, 0.85)
-            bg:SetBackdropBorderColor(0.25, 0.25, 0.28, 0.9)
-        end
+        ApplyRestColors(bg, bState)
         bg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1))
         bState.bg = bg
 
         btn:HookScript("OnEnter", function()
             if btn.IsEnabled and not btn:IsEnabled() then return end
-            bg:SetBackdropBorderColor(0, 0.85, 1, 1)
-            bg:SetBackdropColor(0.12, 0.16, 0.22, 0.95)
+            if bState.isDestructive then
+                bg:SetBackdropBorderColor(1.00, 0.40, 0.40, 1.00)
+                bg:SetBackdropColor(0.30, 0.09, 0.09, 0.95)
+            else
+                bg:SetBackdropBorderColor(1.00, 0.82, 0.00, 1.00)
+                bg:SetBackdropColor(0.14, 0.14, 0.14, 0.95)
+            end
         end)
         btn:HookScript("OnLeave", function()
-            if bState.active then
-                bg:SetBackdropColor(0.05, 0.3, 0.42, 0.95)
-                bg:SetBackdropBorderColor(0, 0.85, 1, 1)
-            elseif isAccent then
-                bg:SetBackdropColor(0.08, 0.22, 0.32, 0.85)
-                bg:SetBackdropBorderColor(0, 0.7, 0.9, 0.9)
-            else
-                bg:SetBackdropColor(0.08, 0.08, 0.1, 0.85)
-                bg:SetBackdropBorderColor(0.25, 0.25, 0.28, 0.9)
-            end
+            ApplyRestColors(bg, bState)
         end)
 
         bState.styled = true
@@ -288,17 +296,13 @@ function CDM:PopulateSettingsPanel(panel)
         local bState = btn and modernBtnState[btn]
         if not bState or not bState.bg then return end
         bState.active = active
-        if active then
-            bState.bg:SetBackdropColor(0.05, 0.3, 0.42, 0.95)
-            bState.bg:SetBackdropBorderColor(0, 0.85, 1, 1)
-            if btn.GetFontString and btn:GetFontString() then
-                btn:GetFontString():SetTextColor(0, 0.9, 1, 1)
-            end
-        else
-            bState.bg:SetBackdropColor(0.08, 0.08, 0.1, 0.85)
-            bState.bg:SetBackdropBorderColor(0.25, 0.25, 0.28, 0.9)
-            if btn.GetFontString and btn:GetFontString() then
-                btn:GetFontString():SetTextColor(1, 1, 1, 1)
+        ApplyRestColors(bState.bg, bState)
+        local fs = btn.GetFontString and btn:GetFontString()
+        if fs and fs.SetTextColor then
+            if active then
+                fs:SetTextColor(0.94, 0.96, 1.00, 1.00)
+            else
+                fs:SetTextColor(0.93, 0.95, 0.98, 1.00)
             end
         end
     end
@@ -334,7 +338,7 @@ function CDM:PopulateSettingsPanel(panel)
     dropArrow:SetSize(14, 14)
     dropArrow:SetPoint("RIGHT", btnCustomDropdown, "RIGHT", -6, 0)
     dropArrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-    dropArrow:SetVertexColor(0, 0.85, 1, 1)
+    dropArrow:SetVertexColor(0.78, 0.82, 0.87, 1)
     btnCustomDropdown.dropArrow = dropArrow
 
     local btnAddNewBar = CreateFrame("Button", nil, customToolbar, "UIPanelButtonTemplate")
@@ -347,19 +351,19 @@ function CDM:PopulateSettingsPanel(panel)
     btnDeleteBar:SetSize(100, 24)
     btnDeleteBar:SetPoint("LEFT", btnAddNewBar, "RIGHT", 5, 0)
     btnDeleteBar:SetText(L["- Delete Bar"] or "- Delete Bar")
-    StyleModernButton(btnDeleteBar, false)
+    StyleModernButton(btnDeleteBar, false, true)
     btnDeleteBar:Hide()
 
     -- Custom Bar Popout Menu
     local customMenu = CreateFrame("Frame", nil, panel, "BackdropTemplate")
-    customMenu:SetFrameStrata("DIALOG")
+    customMenu:SetFrameStrata("FULLSCREEN_DIALOG")
     customMenu:SetBackdrop({
-        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
     })
-    customMenu:SetBackdropColor(0.06, 0.06, 0.08, 0.98)
-    customMenu:SetBackdropBorderColor(0, 0.8, 1, 1)
+    customMenu:SetBackdropColor(0.05, 0.05, 0.05, 0.98)
+    customMenu:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
     customMenu:SetPoint("TOPLEFT", btnCustomDropdown, "BOTTOMLEFT", 0, -2)
     customMenu:SetWidth(125)
     customMenu:Hide()
@@ -382,48 +386,53 @@ function CDM:PopulateSettingsPanel(panel)
     end)
 
     local function CreateSlider(cParent, name, minVal, maxVal, step, getVal, setVal, yOffset, xOffset)
-        local slider = CreateFrame("Slider", nil, cParent, "OptionsSliderTemplate")
-        slider:SetPoint("TOPLEFT", cParent, "TOPLEFT", xOffset or 12, yOffset)
-        slider:SetWidth(165)
+        local slider = CreateFrame("Slider", nil, cParent, "BackdropTemplate")
+        slider:SetPoint("TOPLEFT", cParent, "TOPLEFT", xOffset or 12, yOffset - 12)
+        slider:SetSize(165, 14)
+        if slider.SetOrientation then slider:SetOrientation("HORIZONTAL") end
+        slider:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        slider:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+        slider:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
         slider:SetMinMaxValues(minVal, maxVal)
         slider:SetValueStep(step)
         slider:SetObeyStepOnDrag(true)
-        slider.Text = slider.Text or _G[slider:GetName() and (slider:GetName() .. "Text") or ""]
-        slider.Low = slider.Low or _G[slider:GetName() and (slider:GetName() .. "Low") or ""]
-        slider.High = slider.High or _G[slider:GetName() and (slider:GetName() .. "High") or ""]
-        if slider.Low then slider.Low:SetText(tostring(minVal)) end
-        if slider.High then slider.High:SetText(tostring(maxVal)) end
+        local thumb = slider:CreateTexture(nil, "OVERLAY")
+        thumb:SetSize(10, 16)
+        if thumb.SetColorTexture then thumb:SetColorTexture(0.30, 0.60, 1.00, 1.00) end
+        if slider.SetThumbTexture then slider:SetThumbTexture(thumb) end
         local val = getVal() or minVal
         slider:SetValue(val)
         local label = slider:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        label:SetPoint("BOTTOMLEFT", slider, "TOPLEFT", 0, 3)
-        label:SetPoint("RIGHT", slider, "TOPRIGHT", -46, 3)
+        label:SetPoint("BOTTOMLEFT", slider, "TOPLEFT", 0, 4)
+        label:SetPoint("RIGHT", slider, "TOPRIGHT", -46, 4)
         label:SetJustifyH("LEFT")
         if label.SetWordWrap then label:SetWordWrap(false) end
+        if ns.Theme then ns.Theme.ApplyFont(label, "Roithi Thin", 10, "NONE", true, ns.Theme.Colors.SilverText) end
         label:SetText(name)
 
         local editBox = CreateFrame("EditBox", nil, slider, "BackdropTemplate")
         editBox:SetSize(42, 18)
-        editBox:SetPoint("BOTTOMRIGHT", slider, "TOPRIGHT", 0, 1)
+        editBox:SetPoint("BOTTOMRIGHT", slider, "TOPRIGHT", 0, 2)
         editBox:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        editBox:SetBackdropColor(0.08, 0.08, 0.1, 0.9)
-        editBox:SetBackdropBorderColor(0.25, 0.25, 0.28, 0.9)
+        editBox:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        editBox:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
         if editBox.SetFontObject then editBox:SetFontObject("GameFontHighlightSmall") end
+        if ns.Theme then ns.Theme.ApplyFont(editBox, "Roithi Thick", 11, "NONE", true, ns.Theme.Colors.IceCyan) end
         if editBox.SetJustifyH then editBox:SetJustifyH("RIGHT") end
         if editBox.SetTextInsets then editBox:SetTextInsets(2, 4, 0, 0) end
         if editBox.SetAutoFocus then editBox:SetAutoFocus(false) end
         if editBox.SetText then editBox:SetText(tostring(val)) end
 
         editBox:SetScript("OnEditFocusGained", function(eb)
-            eb:SetBackdropBorderColor(0, 0.85, 1, 1)
+            eb:SetBackdropBorderColor(1.00, 0.82, 0.00, 1.00)
             eb:HighlightText()
         end)
         editBox:SetScript("OnEditFocusLost", function(eb)
-            eb:SetBackdropBorderColor(0.25, 0.25, 0.28, 0.9)
+            eb:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
             eb:SetText(tostring(slider:GetValue()))
         end)
         editBox:SetScript("OnEnterPressed", function(eb)
@@ -453,6 +462,11 @@ function CDM:PopulateSettingsPanel(panel)
     end
 
     local function CreateCheckbox(cParent, text, getVal, setVal, xOffset, yOffset)
+        if ns.UI and ns.UI.CreateCheckbox then
+            local cb = ns.UI.CreateCheckbox(cParent, text, getVal, setVal, 168)
+            cb:SetPoint("TOPLEFT", cParent, "TOPLEFT", xOffset, yOffset)
+            return cb
+        end
         local cb = CreateFrame("CheckButton", nil, cParent, "UICheckButtonTemplate")
         cb:SetPoint("TOPLEFT", cParent, "TOPLEFT", xOffset, yOffset)
         cb:SetChecked(getVal())
@@ -472,12 +486,12 @@ function CDM:PopulateSettingsPanel(panel)
     sharedAnchorMenu:SetFrameStrata("FULLSCREEN_DIALOG")
     sharedAnchorMenu:SetFrameLevel(2600)
     sharedAnchorMenu:SetBackdrop({
-        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
     })
-    sharedAnchorMenu:SetBackdropColor(0.06, 0.06, 0.08, 0.98)
-    sharedAnchorMenu:SetBackdropBorderColor(0, 0.85, 1, 1)
+    sharedAnchorMenu:SetBackdropColor(0.05, 0.05, 0.05, 0.98)
+    sharedAnchorMenu:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
     sharedAnchorMenu:SetWidth(165)
     sharedAnchorMenu:Hide()
     sharedAnchorMenu.buttons = {}
@@ -486,7 +500,7 @@ function CDM:PopulateSettingsPanel(panel)
 
     local function CreateAnchorDropdown(cParent, labelPrefix, getVal, setVal, xOffset, yOffset, customList)
         local ddBtn = CreateFrame("Button", nil, cParent, "UIPanelButtonTemplate")
-        ddBtn:SetSize(165, 22)
+        ddBtn:SetSize(165, 24)
         ddBtn:SetPoint("TOPLEFT", cParent, "TOPLEFT", xOffset, yOffset)
         StyleModernButton(ddBtn, false)
 
@@ -494,7 +508,7 @@ function CDM:PopulateSettingsPanel(panel)
         arrowTex:SetSize(12, 12)
         arrowTex:SetPoint("RIGHT", ddBtn, "RIGHT", -5, 0)
         arrowTex:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-        arrowTex:SetVertexColor(0, 0.85, 1, 1)
+        arrowTex:SetVertexColor(0.78, 0.82, 0.87, 1)
         ddBtn.dropArrow = arrowTex
 
         local pointsList = customList or (ns.Utils and ns.Utils.ANCHOR_POINTS) or {
@@ -531,16 +545,21 @@ function CDM:PopulateSettingsPanel(panel)
                 b:Hide()
             end
 
-            local itemHeight = 20
+            local itemHeight = 22
             local curVal = getVal() or "CENTER"
             for idx, pt in ipairs(pointsList) do
                 local itemBtn = sharedAnchorMenu.buttons[idx]
                 if not itemBtn then
                     itemBtn = CreateFrame("Button", nil, sharedAnchorMenu)
                     itemBtn:SetHeight(itemHeight)
+                    local selBg = itemBtn:CreateTexture(nil, "BACKGROUND")
+                    selBg:SetAllPoints()
+                    selBg:SetColorTexture(0.15, 0.35, 0.60, 0.50)
+                    selBg:Hide()
+                    itemBtn.selBg = selBg
                     local hl = itemBtn:CreateTexture(nil, "HIGHLIGHT")
                     hl:SetAllPoints()
-                    hl:SetColorTexture(0, 0.85, 1, 0.25)
+                    hl:SetColorTexture(0.15, 0.35, 0.60, 0.85)
                     local text = itemBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
                     text:SetPoint("LEFT", itemBtn, "LEFT", 8, 0)
                     itemBtn.text = text
@@ -553,9 +572,11 @@ function CDM:PopulateSettingsPanel(panel)
                 local rawName = (ns.Utils and ns.Utils.ANCHOR_NAMES and ns.Utils.ANCHOR_NAMES[pt]) or pt
                 local locName = (L and L[rawName]) or rawName
                 if pt == curVal then
-                    itemBtn.text:SetText(string.format("|cff00ffff%s|r", locName))
+                    if itemBtn.selBg then itemBtn.selBg:Show() end
+                    itemBtn.text:SetText(string.format("|cfff0f5ff%s|r", locName))
                 else
-                    itemBtn.text:SetText(locName)
+                    if itemBtn.selBg then itemBtn.selBg:Hide() end
+                    itemBtn.text:SetText(string.format("|cffeef3fa%s|r", locName))
                 end
                 itemBtn:SetScript("OnClick", function()
                     setVal(pt)
@@ -598,7 +619,7 @@ function CDM:PopulateSettingsPanel(panel)
             table.insert(contentFrame.widgets, lblCustom)
 
             local renameBox = CreateFrame("EditBox", nil, contentFrame, "BackdropTemplate")
-            renameBox:SetSize(130, 20)
+            renameBox:SetSize(130, 22)
             renameBox:SetPoint("LEFT", lblCustom, "RIGHT", 8, 0)
             renameBox:SetAutoFocus(false)
             renameBox:SetFontObject("GameFontHighlightSmall")
@@ -607,10 +628,12 @@ function CDM:PopulateSettingsPanel(panel)
                 edgeFile = "Interface\\Buttons\\WHITE8x8",
                 edgeSize = 1,
             })
-            renameBox:SetBackdropColor(0.06, 0.06, 0.08, 0.9)
-            renameBox:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+            renameBox:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+            renameBox:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
             renameBox:SetTextInsets(4, 4, 0, 0)
             renameBox:SetText(cData.name or string.format("Custom Bar %d", customIdx))
+            renameBox:SetScript("OnEditFocusGained", function(eb) eb:SetBackdropBorderColor(1.00, 0.82, 0.00, 1.00) end)
+            renameBox:SetScript("OnEditFocusLost", function(eb) eb:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00) end)
             table.insert(contentFrame.widgets, renameBox)
 
             local function ApplyNewBarName()
@@ -893,13 +916,13 @@ function CDM:PopulateSettingsPanel(panel)
             local sepLine = contentFrame:CreateTexture(nil, "ARTWORK")
             sepLine:SetSize(342, 1)
             sepLine:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 12, sepLineY)
-            sepLine:SetColorTexture(0.2, 0.2, 0.2, 0.8)
+            sepLine:SetColorTexture(0.20, 0.80, 1.00, 0.45)
             table.insert(contentFrame.widgets, sepLine)
 
             local baseSpellsY = sepLineY - 8
             local lblSpells = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             lblSpells:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 12, baseSpellsY)
-            lblSpells:SetText("|cff00ccff" .. (L["Assigned Spells"] or "Assigned Spells") .. "|r")
+            lblSpells:SetText("|cff33ccff" .. (L["Assigned Spells"] or "Assigned Spells") .. "|r")
             table.insert(contentFrame.widgets, lblSpells)
 
             local lblSub = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -907,11 +930,18 @@ function CDM:PopulateSettingsPanel(panel)
             lblSub:SetText(L["Drag spells from Spellbook onto bar or list below, or enter ID/Name:"] or "Drag spells from Spellbook onto bar or list below, or enter ID/Name:")
             table.insert(contentFrame.widgets, lblSub)
 
-            local spellInput = CreateFrame("EditBox", nil, contentFrame, "InputBoxTemplate")
+            local spellInput = CreateFrame("EditBox", nil, contentFrame, "BackdropTemplate")
             spellInput:SetSize(230, 22)
-            spellInput:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 16, baseSpellsY - 35)
+            spellInput:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 12, baseSpellsY - 35)
             spellInput:SetAutoFocus(false)
+            spellInput:SetFontObject("GameFontHighlightSmall")
+            spellInput:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            spellInput:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+            spellInput:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
+            spellInput:SetTextInsets(6, 6, 0, 0)
             spellInput:SetMaxLetters(50)
+            spellInput:SetScript("OnEditFocusGained", function(eb) eb:SetBackdropBorderColor(1.00, 0.82, 0.00, 1.00) end)
+            spellInput:SetScript("OnEditFocusLost", function(eb) eb:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00) end)
             table.insert(contentFrame.widgets, spellInput)
 
             local btnAddSpell = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
@@ -950,12 +980,12 @@ function CDM:PopulateSettingsPanel(panel)
                 slotRow:SetSize(342, 24)
                 slotRow:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 12, yStart - ((slotI - 1) * 26))
                 slotRow:SetBackdrop({
-                    bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+                    bgFile = "Interface\\Buttons\\WHITE8x8",
                     edgeFile = "Interface\\Buttons\\WHITE8x8",
                     edgeSize = 1,
                 })
-                slotRow:SetBackdropColor(0.06, 0.06, 0.06, 0.6)
-                slotRow:SetBackdropBorderColor(0.18, 0.18, 0.18, 0.8)
+                slotRow:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+                slotRow:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
 
                 slotRow:RegisterForClicks("AnyUp")
                 if slotRow.RegisterForDrag then slotRow:RegisterForDrag("LeftButton") end
@@ -979,7 +1009,7 @@ function CDM:PopulateSettingsPanel(panel)
                     end
                 end)
                 slotRow:SetScript("OnEnter", function(selfRow)
-                    selfRow:SetBackdropBorderColor(0, 0.8, 1, 1)
+                    selfRow:SetBackdropBorderColor(1.00, 0.82, 0.00, 1.00)
                     if not _G.GameTooltip then return end
                     _G.GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
                     if sData and sData.spellID and _G.GameTooltip.SetSpellByID then
@@ -1020,7 +1050,7 @@ function CDM:PopulateSettingsPanel(panel)
                     end
                 end)
                 slotRow:SetScript("OnLeave", function(selfRow)
-                    selfRow:SetBackdropBorderColor(0.18, 0.18, 0.18, 0.8)
+                    selfRow:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
                     if _G.GameTooltip then _G.GameTooltip:Hide() end
                 end)
 
@@ -1038,7 +1068,7 @@ function CDM:PopulateSettingsPanel(panel)
                 local sIconBorder = CreateFrame("Frame", nil, slotRow, "BackdropTemplate")
                 sIconBorder:SetAllPoints(sIcon)
                 sIconBorder:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-                sIconBorder:SetBackdropBorderColor(0, 0, 0, 1)
+                sIconBorder:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.00)
 
                 local sText = slotRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                 sText:SetPoint("LEFT", sIcon, "RIGHT", 6, 0)
@@ -1073,7 +1103,7 @@ function CDM:PopulateSettingsPanel(panel)
                 local btnRemove = CreateFrame("Button", nil, slotRow, "UIPanelButtonTemplate")
                 btnRemove:SetSize(22, 18)
                 btnRemove:SetPoint("LEFT", slotRow, "LEFT", 312, 0)
-                StyleModernButton(btnRemove, false)
+                StyleModernButton(btnRemove, false, true)
                 btnRemove:SetText("")
 
                 local removeIcon = btnRemove:CreateTexture(nil, "OVERLAY")
@@ -1112,16 +1142,16 @@ function CDM:PopulateSettingsPanel(panel)
             dropZone:SetSize(342, 28)
             dropZone:SetPoint("TOPLEFT", contentFrame, "TOPLEFT", 12, dropZoneY)
             dropZone:SetBackdrop({
-                bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+                bgFile = "Interface\\Buttons\\WHITE8x8",
                 edgeFile = "Interface\\Buttons\\WHITE8x8",
                 edgeSize = 1,
             })
-            dropZone:SetBackdropColor(0, 0.25, 0.35, 0.2)
-            dropZone:SetBackdropBorderColor(0, 0.6, 0.8, 0.7)
+            dropZone:SetBackdropColor(0.05, 0.05, 0.05, 0.90)
+            dropZone:SetBackdropBorderColor(0.30, 0.60, 1.00, 0.85)
 
             local dropText = dropZone:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             dropText:SetPoint("CENTER", dropZone, "CENTER", 0, 0)
-            dropText:SetText("|cff00ccff+ " .. (L["Drag & drop spell from Spellbook here"] or "Drag & drop spell from Spellbook here") .. "|r")
+            dropText:SetText("|cff33ccff+ " .. (L["Drag & drop spell from Spellbook here"] or "Drag & drop spell from Spellbook here") .. "|r")
 
             dropZone:RegisterForClicks("AnyUp")
             if dropZone.RegisterForDrag then dropZone:RegisterForDrag("LeftButton") end
@@ -1140,12 +1170,12 @@ function CDM:PopulateSettingsPanel(panel)
             dropZone:SetScript("OnReceiveDrag", HandleDropZone)
             dropZone:SetScript("OnClick", HandleDropZone)
             dropZone:SetScript("OnEnter", function(selfZone)
-                selfZone:SetBackdropBorderColor(0, 0.9, 1, 1)
-                selfZone:SetBackdropColor(0, 0.35, 0.5, 0.35)
+                selfZone:SetBackdropBorderColor(1.00, 0.82, 0.00, 1.00)
+                selfZone:SetBackdropColor(0.10, 0.10, 0.10, 0.95)
             end)
             dropZone:SetScript("OnLeave", function(selfZone)
-                selfZone:SetBackdropBorderColor(0, 0.6, 0.8, 0.7)
-                selfZone:SetBackdropColor(0, 0.25, 0.35, 0.2)
+                selfZone:SetBackdropBorderColor(0.30, 0.60, 1.00, 0.85)
+                selfZone:SetBackdropColor(0.05, 0.05, 0.05, 0.90)
             end)
 
             table.insert(contentFrame.widgets, dropZone)

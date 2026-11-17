@@ -655,16 +655,24 @@ function BankMod:CreateBankHeader()
     if search.SetAutoFocus then search:SetAutoFocus(false) end
     if search.SetBackdrop then
         search:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        search:SetBackdropColor(0.1, 0.1, 0.1, 0.85)
-        search:SetBackdropBorderColor(0.25, 0.25, 0.25, 1.0)
+        search:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+        search:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
     Shared.ApplyFont(self, search, 12, "searchFontSize", "")
     if search.SetTextInsets then search:SetTextInsets(6, 20, 0, 0) end
-    if search.SetTextColor then search:SetTextColor(0.9, 0.9, 0.9, 1) end
+    if search.SetTextColor then search:SetTextColor(0.93, 0.95, 0.98, 1) end
+    if search.SetScript then
+        search:SetScript("OnEditFocusGained", function(s)
+            if s.SetBackdropBorderColor then s:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0) end
+        end)
+        search:SetScript("OnEditFocusLost", function(s)
+            if s.SetBackdropBorderColor then s:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0) end
+        end)
+    end
 
     local placeholder = search:CreateFontString(nil, "OVERLAY")
     Shared.ApplyFont(self, placeholder, 12, "searchFontSize", "")
@@ -672,7 +680,7 @@ function BankMod:CreateBankHeader()
     placeholder:SetPoint("RIGHT", search, "RIGHT", -20, 0)
     placeholder:SetJustifyH("LEFT")
     placeholder:SetText(L["Search items (e.g. ring or trinket, type:gear)..."] or "Search items...")
-    placeholder:SetTextColor(0.5, 0.5, 0.5, 0.8)
+    placeholder:SetTextColor(0.78, 0.82, 0.87, 0.70)
     self.searchPlaceholder = placeholder
 
     local clearBtn = CreateFrame("Button", nil, search)
@@ -806,38 +814,67 @@ function BankMod:AcquireBankTabButton(index)
     return btn
 end
 
+local function UpdatePopupCheckboxVisual(btn, box, check)
+    local isChecked = btn.checked == true
+    check:SetShown(isChecked)
+    if box.SetBackdropColor then
+        if isChecked then
+            box:SetBackdropColor(0.15, 0.35, 0.60, 0.55)
+        else
+            box:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+        end
+    end
+    if box.SetBackdropBorderColor then
+        if btn.hovered then
+            box:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
+        elseif isChecked then
+            box:SetBackdropBorderColor(0.30, 0.60, 1.0, 1.0)
+        else
+            box:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
+        end
+    end
+end
+
 local function CreatePopupCheckbox(parent, mod, labelText)
     local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
     btn:SetSize(130, 18)
     local box = CreateFrame("Frame", nil, btn, "BackdropTemplate")
-    box:SetSize(13, 13)
+    box:SetSize(15, 15)
     box:SetPoint("LEFT", btn, "LEFT", 0, 0)
     if box.SetBackdrop then
-        box:SetBackdrop({ bgFile = "Interface\\ChatFrame\\ChatFrameBackground", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-        box:SetBackdropColor(0.1, 0.1, 0.1, 1)
-        box:SetBackdropBorderColor(0.35, 0.35, 0.35, 1)
+        box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        box:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+        box:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
     local check = box:CreateTexture(nil, "OVERLAY")
-    check:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
-    check:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2, 2)
-    check:SetColorTexture(0.2, 0.85, 1.0, 1)
+    check:SetSize(13, 13)
+    check:SetPoint("CENTER", box, "CENTER", 0, 0)
+    if check.SetTexture then check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check") end
+    if check.SetTexCoord then check:SetTexCoord(0.16, 0.84, 0.16, 0.84) end
+    if check.SetDesaturated then check:SetDesaturated(true) end
+    if check.SetVertexColor then check:SetVertexColor(0.94, 0.96, 1.0, 1.0) end
     check:Hide()
 
     local lbl = btn:CreateFontString(nil, "OVERLAY")
-    Shared.ApplyFont(mod, lbl, 11, "categoryFontSize", "OUTLINE")
-    lbl:SetPoint("LEFT", box, "RIGHT", 5, 0)
+    Shared.ApplyFont(mod, lbl, 11, "categoryFontSize", "NONE")
+    lbl:SetPoint("LEFT", box, "RIGHT", 6, 0)
     lbl:SetText(labelText or "")
-    lbl:SetTextColor(0.9, 0.9, 0.9, 1)
+    lbl:SetTextColor(0.93, 0.95, 0.98, 1.0)
     btn.label = lbl
 
     btn.checked = false
     btn.SetChecked = function(selfBtn, state)
         selfBtn.checked = (state == true)
-        check:SetShown(selfBtn.checked)
-        if box.SetBackdropBorderColor then
-            box:SetBackdropBorderColor(selfBtn.checked and 0.2 or 0.35, selfBtn.checked and 0.85 or 0.35, selfBtn.checked and 1.0 or 0.35, 1)
-        end
+        UpdatePopupCheckboxVisual(selfBtn, box, check)
     end
+    btn:SetScript("OnEnter", function(selfBtn)
+        selfBtn.hovered = true
+        UpdatePopupCheckboxVisual(selfBtn, box, check)
+    end)
+    btn:SetScript("OnLeave", function(selfBtn)
+        selfBtn.hovered = false
+        UpdatePopupCheckboxVisual(selfBtn, box, check)
+    end)
     btn:SetScript("OnClick", function(selfBtn)
         selfBtn:SetChecked(not selfBtn.checked)
         if selfBtn.onToggle then selfBtn.onToggle(selfBtn.checked) end
@@ -860,7 +897,7 @@ local function RefreshPopupIconGrid(f)
             btn.tex:SetTexture(iconID)
             local selected = (tostring(f.selectedIcon) == tostring(iconID))
             if btn.SetBackdropBorderColor then
-                btn:SetBackdropBorderColor(selected and 0.2 or 0.28, selected and 0.9 or 0.28, selected and 1.0 or 0.28, 1)
+                btn:SetBackdropBorderColor(selected and 0.30 or 0.20, selected and 0.60 or 0.20, selected and 1.0 or 0.20, 1)
             end
             btn:Show()
         else
@@ -910,9 +947,9 @@ local function CreatePopupIconPicker(f, mod)
         local row = math.floor((i - 1) / 8)
         btn:SetPoint("TOPLEFT", section, "TOPLEFT", col * 34, -(18 + row * 34))
         if btn.SetBackdrop then
-            btn:SetBackdrop({ bgFile = "Interface\\ChatFrame\\ChatFrameBackground", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-            btn:SetBackdropColor(0.08, 0.08, 0.08, 0.95)
-            btn:SetBackdropBorderColor(0.28, 0.28, 0.28, 1)
+            btn:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            btn:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+            btn:SetBackdropBorderColor(0.20, 0.20, 0.20, 1)
         end
         local tex = btn:CreateTexture(nil, "ARTWORK")
         tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
@@ -936,10 +973,10 @@ local function CreatePopupDepositSection(f, mod)
     section:SetPoint("TOPLEFT", f.iconSection, "BOTTOMLEFT", 0, -4)
 
     local hdr = section:CreateFontString(nil, "OVERLAY")
-    Shared.ApplyFont(mod, hdr, 11, "categoryFontSize", "OUTLINE")
+    Shared.ApplyFont(mod, hdr, 11, "categoryFontSize", "NONE")
     hdr:SetPoint("TOPLEFT", section, "TOPLEFT", 0, 0)
     hdr:SetText(L["Assign Items"] or "Assign Items")
-    hdr:SetTextColor(0.2, 0.85, 1.0, 1)
+    hdr:SetTextColor(0.20, 0.80, 1.0, 1)
 
     f.flagCheckboxes = {}
     for idx, def in ipairs(DEPOSIT_FLAG_DEFS) do
@@ -952,10 +989,10 @@ local function CreatePopupDepositSection(f, mod)
     end
 
     local expHdr = section:CreateFontString(nil, "OVERLAY")
-    Shared.ApplyFont(mod, expHdr, 10, nil, "OUTLINE")
+    Shared.ApplyFont(mod, expHdr, 10, nil, "NONE")
     expHdr:SetPoint("TOPLEFT", section, "TOPLEFT", 0, -84)
     expHdr:SetText(L["Expansion Filter"] or "Expansion Filter")
-    expHdr:SetTextColor(0.75, 0.75, 0.75, 1)
+    expHdr:SetTextColor(0.78, 0.82, 0.87, 1)
     f.expHeader = expHdr
 
     local modes = {
@@ -974,7 +1011,10 @@ local function CreatePopupDepositSection(f, mod)
             for _, ob in ipairs(f.expButtons) do
                 local active = (ob.modeId == f.expMode)
                 if ob.SetBackdropBorderColor then
-                    ob:SetBackdropBorderColor(active and 0.2 or 0.28, active and 0.85 or 0.28, active and 1.0 or 0.28, 1)
+                    ob:SetBackdropBorderColor(active and 0.30 or 0.20, active and 0.60 or 0.20, active and 1.0 or 0.20, 1)
+                end
+                if ob.SetBackdropColor then
+                    ob:SetBackdropColor(active and 0.15 or 0.10, active and 0.35 or 0.10, active and 0.60 or 0.10, active and 0.90 or 0.85)
                 end
             end
         end)
@@ -1028,10 +1068,10 @@ local function CreatePopupGuildPermsSection(f, mod)
     section:SetPoint("TOPLEFT", f.iconSection, "BOTTOMLEFT", 0, -4)
 
     local hdr = section:CreateFontString(nil, "OVERLAY")
-    Shared.ApplyFont(mod, hdr, 11, "categoryFontSize", "OUTLINE")
+    Shared.ApplyFont(mod, hdr, 11, "categoryFontSize", "NONE")
     hdr:SetPoint("TOPLEFT", section, "TOPLEFT", 0, 0)
     hdr:SetText(L["Rank Permissions"] or "Rank Permissions")
-    hdr:SetTextColor(0.2, 0.85, 1.0, 1)
+    hdr:SetTextColor(0.20, 0.80, 1.0, 1)
 
     local prevR = Shared.CreateFlatButton(section, 22, 18, "<", mod, 10)
     prevR:SetPoint("TOPLEFT", section, "TOPLEFT", 0, -18)
@@ -1072,9 +1112,9 @@ local function CreatePopupGuildPermsSection(f, mod)
     if wdEB.SetTextInsets then wdEB:SetTextInsets(6, 6, 0, 0) end
     if wdEB.SetNumeric then wdEB:SetNumeric(true) end
     if wdEB.SetBackdrop then
-        wdEB:SetBackdrop({ bgFile = "Interface\\ChatFrame\\ChatFrameBackground", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-        wdEB:SetBackdropColor(0.12, 0.12, 0.12, 1)
-        wdEB:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+        wdEB:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        wdEB:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        wdEB:SetBackdropBorderColor(0.20, 0.20, 0.20, 1)
     end
     Shared.ApplyFont(mod, wdEB, 11, "searchFontSize", "")
     f.guildWithdrawEB = wdEB
@@ -1132,14 +1172,15 @@ function BankMod:OpenTabSettingsPopup(tabData, anchorFrame)
         f:SetFrameStrata("DIALOG")
         f:SetClampedToScreen(true)
         if f.SetBackdrop then
-            f:SetBackdrop({ bgFile = "Interface\\ChatFrame\\ChatFrameBackground", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-            f:SetBackdropColor(0.07, 0.07, 0.07, 0.98)
-            f:SetBackdropBorderColor(0.3, 0.7, 1.0, 1.0)
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            f:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+            f:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
         end
         local title = f:CreateFontString(nil, "OVERLAY")
-        Shared.ApplyFont(self, title, 12, "headerFontSize", "OUTLINE")
+        Shared.ApplyFont(self, title, 13, "headerFontSize", "NONE")
         title:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -8)
         title:SetText(L["Tab Settings"] or "Tab Settings")
+        if title.SetTextColor then title:SetTextColor(0.94, 0.96, 1.0, 1.0) end
         f.titleText = title
 
         local nameRow = CreateFrame("Frame", nil, f)
@@ -1157,9 +1198,9 @@ function BankMod:OpenTabSettingsPopup(tabData, anchorFrame)
         if eb.SetAutoFocus then eb:SetAutoFocus(true) end
         if eb.SetTextInsets then eb:SetTextInsets(6, 6, 0, 0) end
         if eb.SetBackdrop then
-            eb:SetBackdrop({ bgFile = "Interface\\ChatFrame\\ChatFrameBackground", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-            eb:SetBackdropColor(0.12, 0.12, 0.12, 1)
-            eb:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
+            eb:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            eb:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+            eb:SetBackdropBorderColor(0.20, 0.20, 0.20, 1)
         end
         Shared.ApplyFont(self, eb, 12, "searchFontSize", "")
         f.nameRow = nameRow
@@ -1229,7 +1270,10 @@ function BankMod:OpenTabSettingsPopup(tabData, anchorFrame)
             for _, ob in ipairs(popup.expButtons) do
                 local active = (ob.modeId == popup.expMode)
                 if ob.SetBackdropBorderColor then
-                    ob:SetBackdropBorderColor(active and 0.2 or 0.28, active and 0.85 or 0.28, active and 1.0 or 0.28, 1)
+                    ob:SetBackdropBorderColor(active and 0.30 or 0.20, active and 0.60 or 0.20, active and 1.0 or 0.20, 1)
+                end
+                if ob.SetBackdropColor then
+                    ob:SetBackdropColor(active and 0.15 or 0.10, active and 0.35 or 0.10, active and 0.60 or 0.10, active and 0.90 or 0.85)
                 end
             end
         else
@@ -1260,12 +1304,12 @@ function BankMod:UpdateBankTabStrip(tabs)
     local isRetail = self:IsRetailTabbedBank()
 
     if self.charBankBtn.SetBackdropBorderColor then
-        self.charBankBtn:SetBackdropBorderColor((not isWar) and 0.2 or 0.28, (not isWar) and 0.8 or 0.28, (not isWar) and 1.0 or 0.28, 1.0)
-        self.charBankBtn:SetBackdropColor((not isWar) and 0.14 or 0.12, (not isWar) and 0.22 or 0.12, (not isWar) and 0.28 or 0.12, 0.95)
+        self.charBankBtn:SetBackdropBorderColor((not isWar) and 0.30 or 0.20, (not isWar) and 0.60 or 0.20, (not isWar) and 1.0 or 0.20, 1.0)
+        self.charBankBtn:SetBackdropColor((not isWar) and 0.15 or 0.10, (not isWar) and 0.35 or 0.10, (not isWar) and 0.60 or 0.10, (not isWar) and 0.90 or 0.85)
     end
     if self.warbankBtn.SetBackdropBorderColor then
-        self.warbankBtn:SetBackdropBorderColor(isWar and 0.2 or 0.28, isWar and 0.8 or 0.28, isWar and 1.0 or 0.28, 1.0)
-        self.warbankBtn:SetBackdropColor(isWar and 0.14 or 0.12, isWar and 0.22 or 0.12, isWar and 0.28 or 0.12, 0.95)
+        self.warbankBtn:SetBackdropBorderColor(isWar and 0.30 or 0.20, isWar and 0.60 or 0.20, isWar and 1.0 or 0.20, 1.0)
+        self.warbankBtn:SetBackdropColor(isWar and 0.15 or 0.10, isWar and 0.35 or 0.10, isWar and 0.60 or 0.10, isWar and 0.90 or 0.85)
     end
 
     local allBtn = self:AcquireBankTabButton(1)
@@ -1295,8 +1339,8 @@ function BankMod:UpdateBankTabStrip(tabs)
         allBtn:Show()
         local isAllActive = (self.activeTabID == "ALL")
         if allBtn.SetBackdropBorderColor then
-            allBtn:SetBackdropBorderColor(isAllActive and 1.0 or 0.28, isAllActive and 0.82 or 0.28, isAllActive and 0 or 0.28, 1.0)
-            allBtn:SetBackdropColor(isAllActive and 0.22 or 0.12, isAllActive and 0.18 or 0.12, 0.12, 0.9)
+            allBtn:SetBackdropBorderColor(isAllActive and 0.30 or 0.20, isAllActive and 0.60 or 0.20, isAllActive and 1.0 or 0.20, 1.0)
+            allBtn:SetBackdropColor(isAllActive and 0.15 or 0.10, isAllActive and 0.35 or 0.10, isAllActive and 0.60 or 0.10, 0.90)
         end
         lastBtn = allBtn
     else
@@ -1337,8 +1381,8 @@ function BankMod:UpdateBankTabStrip(tabs)
 
         local isSelected = (not isCrossFiltering) and (self.activeTabID == tab.id)
         if btn.SetBackdropBorderColor then
-            btn:SetBackdropBorderColor(isSelected and 0.2 or 0.28, isSelected and 0.85 or 0.28, isSelected and 1.0 or 0.28, 1.0)
-            btn:SetBackdropColor(0.1, 0.1, 0.1, 0.95)
+            btn:SetBackdropBorderColor(isSelected and 0.30 or 0.20, isSelected and 0.60 or 0.20, isSelected and 1.0 or 0.20, 1.0)
+            btn:SetBackdropColor(isSelected and 0.15 or 0.10, isSelected and 0.35 or 0.10, isSelected and 0.60 or 0.10, 0.90)
         end
         local canConfigure = tab.isModernTab or (tab.isBankBag and _G.C_Container and _G.C_Container.SetBagSlotFlag ~= nil)
         btn:SetScript("OnClick", function(_, mouseBtn)
@@ -1506,8 +1550,8 @@ function BankMod:UpdateBankCategoryBar(frameW)
         end)
         local active = (self.activeCategory == cat.id)
         if btn.SetBackdropBorderColor then
-            btn:SetBackdropBorderColor(active and 0.2 or 0.25, active and 0.8 or 0.25, active and 1.0 or 0.25, 1.0)
-            btn:SetBackdropColor(active and 0.14 or 0.1, active and 0.22 or 0.1, active and 0.28 or 0.1, 0.9)
+            btn:SetBackdropBorderColor(active and 0.30 or 0.20, active and 0.60 or 0.20, active and 1.0 or 0.20, 1.0)
+            btn:SetBackdropColor(active and 0.15 or 0.10, active and 0.35 or 0.10, active and 0.60 or 0.10, 0.90)
         end
         btn:Show()
     end
@@ -1569,8 +1613,8 @@ function BankMod:UpdateBankSubFilterBar(frameW)
         end)
         local active = (activeKey == sf.id)
         if btn.SetBackdropBorderColor then
-            btn:SetBackdropBorderColor(active and 0.2 or 0.25, active and 0.8 or 0.25, active and 1.0 or 0.25, 1.0)
-            btn:SetBackdropColor(active and 0.14 or 0.1, active and 0.22 or 0.1, active and 0.28 or 0.1, 0.9)
+            btn:SetBackdropBorderColor(active and 0.30 or 0.20, active and 0.60 or 0.20, active and 1.0 or 0.20, 1.0)
+            btn:SetBackdropColor(active and 0.15 or 0.10, active and 0.35 or 0.10, active and 0.60 or 0.10, 0.90)
         end
         btn:Show()
     end

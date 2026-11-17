@@ -2762,18 +2762,18 @@ function MinimapMod:UpdateDataTextBarLayout()
     end
 
     -- Background / Border Styling
-    local bg = self.db.dataTextBgColor or { r = 0.05, g = 0.05, b = 0.05, a = 0.6 }
+    local bg = self.db.dataTextBgColor or { r = 0.05, g = 0.05, b = 0.05, a = 0.85 }
     bar:SetBackdrop({
-        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        bgFile = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
     })
 
     if self.db.dataTextPosition == "OUTSIDE" then
-        -- State 2: outside bottom with semi transparent border
+        -- State 2: outside bottom with crisp 1px SlateBorder
         bar:SetPoint("TOPLEFT", container, "BOTTOMLEFT", 0, -2)
         bar:SetPoint("TOPRIGHT", container, "BOTTOMRIGHT", 0, -2)
-        bar:SetBackdropBorderColor(0.2, 0.2, 0.2, 0.7)
+        bar:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
         bar:SetBackdropColor(bg.r, bg.g, bg.b, bg.a)
     else
         -- State 1: inside bottom with transparent border

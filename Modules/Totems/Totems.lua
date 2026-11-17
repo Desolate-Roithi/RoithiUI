@@ -563,8 +563,8 @@ function Totems:CreateTotemBar()
             edgeFile = "Interface\\Buttons\\WHITE8X8",
             edgeSize = 1,
         })
-        ext:SetBackdropColor(0.1, 0.1, 0.1, 0.85)
-        ext:SetBackdropBorderColor(0.3, 0.3, 0.3, 1.0)
+        ext:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+        ext:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
 
         local arrow = ext:CreateTexture(nil, "OVERLAY")
         arrow:SetPoint("CENTER", ext, "CENTER", 0, 0)
@@ -574,7 +574,8 @@ function Totems:CreateTotemBar()
         ext.arrow = arrow
 
         ext:SetScript("OnEnter", function(s)
-            s:SetBackdropColor(0.25, 0.25, 0.25, 0.95)
+            s:SetBackdropColor(0.14, 0.14, 0.14, 0.95)
+            s:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
             if s.arrow and s.arrow.SetVertexColor then
                 s.arrow:SetVertexColor(1.0, 0.82, 0.0, 1.0)
             end
@@ -584,9 +585,10 @@ function Totems:CreateTotemBar()
             GameTooltip:Show()
         end)
         ext:SetScript("OnLeave", function(s)
-            s:SetBackdropColor(0.1, 0.1, 0.1, 0.85)
+            s:SetBackdropColor(0.10, 0.10, 0.10, 0.85)
+            s:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
             if s.arrow and s.arrow.SetVertexColor then
-                s.arrow:SetVertexColor(0.85, 0.85, 0.85, 1.0)
+                s.arrow:SetVertexColor(0.78, 0.82, 0.87, 1.0)
             end
             GameTooltip:Hide()
         end)
@@ -614,7 +616,7 @@ function Totems:CreateTotemBar()
             edgeFile = "Interface\\Buttons\\WHITE8X8",
             edgeSize = 2,
         })
-        local sc = self.db.selectionBorderColor or { r = 1.0, g = 0.85, b = 0.0, a = 1.0 }
+        local sc = self.db.selectionBorderColor or { r = 1.0, g = 0.82, b = 0.0, a = 1.0 }
         selBorder:SetBackdropBorderColor(sc.r, sc.g, sc.b, sc.a)
         selBorder:Hide()
         btn.selectionBorder = selBorder
@@ -961,7 +963,7 @@ function Totems:ToggleFlyout(anchorButton)
 
         fBtn:SetScript("OnEnter", function(s)
             if not isCurrent then
-                s:SetBackdropBorderColor(0.6, 0.6, 0.6, 1.0)
+                s:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
             end
             if GameTooltip and GameTooltip.SetOwner then
                 GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
@@ -1018,11 +1020,11 @@ function Totems:ToggleFlyout(anchorButton)
     if isNone then
         deselectBtn:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
     else
-        deselectBtn:SetBackdropBorderColor(0.4, 0.2, 0.2, 1.0)
+        deselectBtn:SetBackdropBorderColor(0.80, 0.20, 0.20, 1.0)
     end
     deselectBtn:SetScript("OnEnter", function(s)
         if not isNone then
-            s:SetBackdropBorderColor(0.8, 0.2, 0.2, 1.0)
+            s:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
         end
         if GameTooltip and GameTooltip.SetOwner then
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
@@ -1035,7 +1037,7 @@ function Totems:ToggleFlyout(anchorButton)
         if isNone then
             s:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
         else
-            s:SetBackdropBorderColor(0.4, 0.2, 0.2, 1.0)
+            s:SetBackdropBorderColor(0.80, 0.20, 0.20, 1.0)
         end
         if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
     end)
@@ -1534,19 +1536,19 @@ function Totems:UpdateSlotBorder(catKey)
     if isSelected then
         if btn.selectionHighlight then btn.selectionHighlight:Show() end
         if btn.selectionBorder then
-            local sc = self.db.selectionBorderColor or { r = 1.0, g = 0.85, b = 0.0, a = 1.0 }
+            local sc = self.db.selectionBorderColor or { r = 1.0, g = 0.82, b = 0.0, a = 1.0 }
             btn.selectionBorder:SetBackdropBorderColor(sc.r, sc.g, sc.b, sc.a)
             btn.selectionBorder:Show()
         end
-        btn:SetBackdropBorderColor(1.0, 0.85, 0.0, 1.0)
+        btn:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0)
     elseif state and state.isActive then
         if btn.selectionHighlight then btn.selectionHighlight:Hide() end
         if btn.selectionBorder then
-            local c = self.db.activeBorderColor or { r = 0.2, g = 0.8, b = 0.2, a = 1.0 }
+            local c = self.db.activeBorderColor or { r = 0.20, g = 0.90, b = 0.60, a = 1.0 }
             btn.selectionBorder:SetBackdropBorderColor(c.r, c.g, c.b, c.a)
             btn.selectionBorder:Show()
         end
-        local c = self.db.activeBorderColor or { r = 0.2, g = 0.8, b = 0.2, a = 1.0 }
+        local c = self.db.activeBorderColor or { r = 0.20, g = 0.90, b = 0.60, a = 1.0 }
         btn:SetBackdropBorderColor(c.r, c.g, c.b, c.a)
     else
         if btn.selectionHighlight then btn.selectionHighlight:Hide() end

@@ -143,7 +143,7 @@ function BankMod:CreateGuildHeader()
     Shared.ApplyFont(self, title, 12, "headerFontSize", "OUTLINE")
     title:SetPoint("LEFT", header, "LEFT", 2, 0)
     title:SetText(L["Guild Bank"] or "Guild Bank")
-    title:SetTextColor(0.2, 0.85, 1.0, 1)
+    title:SetTextColor(0.20, 0.80, 1.0, 1)
     self.guildTitle = title
 
     local search = CreateFrame("EditBox", "RoithiGuildBankSearchBox", header, "BackdropTemplate")
@@ -153,23 +153,31 @@ function BankMod:CreateGuildHeader()
     if search.SetAutoFocus then search:SetAutoFocus(false) end
     if search.SetBackdrop then
         search:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        search:SetBackdropColor(0.1, 0.1, 0.1, 0.85)
-        search:SetBackdropBorderColor(0.25, 0.25, 0.25, 1.0)
+        search:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+        search:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
     Shared.ApplyFont(self, search, 12, "searchFontSize", "")
     if search.SetTextInsets then search:SetTextInsets(6, 20, 0, 0) end
-    if search.SetTextColor then search:SetTextColor(0.9, 0.9, 0.9, 1) end
+    if search.SetTextColor then search:SetTextColor(0.93, 0.95, 0.98, 1) end
+    if search.SetScript then
+        search:SetScript("OnEditFocusGained", function(s)
+            if s.SetBackdropBorderColor then s:SetBackdropBorderColor(1.0, 0.82, 0.0, 1.0) end
+        end)
+        search:SetScript("OnEditFocusLost", function(s)
+            if s.SetBackdropBorderColor then s:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0) end
+        end)
+    end
 
     local placeholder = search:CreateFontString(nil, "OVERLAY")
     Shared.ApplyFont(self, placeholder, 12, "searchFontSize", "")
     placeholder:SetPoint("LEFT", search, "LEFT", 6, 0)
     placeholder:SetJustifyH("LEFT")
     placeholder:SetText(L["Search items (e.g. ring or trinket, type:gear)..."] or "Search items...")
-    placeholder:SetTextColor(0.5, 0.5, 0.5, 0.8)
+    placeholder:SetTextColor(0.78, 0.82, 0.87, 0.70)
     self.guildSearchPlaceholder = placeholder
 
     search:SetScript("OnTextChanged", function(s)
@@ -249,12 +257,12 @@ function BankMod:CreateGuildSubPanels()
     inset:SetPoint("BOTTOMRIGHT", self.guildFrame, "BOTTOMRIGHT", -8, 34)
     if inset.SetBackdrop then
         inset:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            bgFile = "Interface\\Buttons\\WHITE8x8",
             edgeFile = "Interface\\Buttons\\WHITE8x8",
             edgeSize = 1,
         })
-        inset:SetBackdropColor(0.03, 0.03, 0.03, 0.8)
-        inset:SetBackdropBorderColor(0.2, 0.2, 0.2, 1.0)
+        inset:SetBackdropColor(0.05, 0.05, 0.05, 0.90)
+        inset:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
     end
     inset:Hide()
     self.guildSubInset = inset
@@ -375,8 +383,8 @@ function BankMod:UpdateGuildTabsStrip()
         if btn.icon.SetDesaturated then btn.icon:SetDesaturated(not isViewable) end
         local isSelected = (idx == currentTab)
         if btn.SetBackdropBorderColor then
-            btn:SetBackdropBorderColor(isSelected and 0.2 or 0.28, isSelected and 0.85 or 0.28, isSelected and 1.0 or 0.28, 1.0)
-            btn:SetBackdropColor(0.1, 0.1, 0.1, 0.95)
+            btn:SetBackdropBorderColor(isSelected and 0.30 or 0.20, isSelected and 0.60 or 0.20, isSelected and 1.0 or 0.20, 1.0)
+            btn:SetBackdropColor(isSelected and 0.15 or 0.10, isSelected and 0.35 or 0.10, isSelected and 0.60 or 0.10, 0.90)
         end
         btn:SetScript("OnClick", function(_, mouseBtn)
             if _G.SetCurrentGuildBankTab then _G.SetCurrentGuildBankTab(idx) end
@@ -425,8 +433,8 @@ function BankMod:UpdateGuildTabsStrip()
     for _, btn in ipairs(self.guildModeButtons) do
         local isSel = (btn.modeId == self.guildMode)
         if btn.SetBackdropBorderColor then
-            btn:SetBackdropBorderColor(isSel and 0.2 or 0.28, isSel and 0.85 or 0.28, isSel and 1.0 or 0.28, 1.0)
-            btn:SetBackdropColor(isSel and 0.14 or 0.12, isSel and 0.22 or 0.12, isSel and 0.28 or 0.12, 0.9)
+            btn:SetBackdropBorderColor(isSel and 0.30 or 0.20, isSel and 0.60 or 0.20, isSel and 1.0 or 0.20, 1.0)
+            btn:SetBackdropColor(isSel and 0.15 or 0.10, isSel and 0.35 or 0.10, isSel and 0.60 or 0.10, 0.90)
         end
     end
 end

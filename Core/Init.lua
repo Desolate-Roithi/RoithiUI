@@ -209,7 +209,7 @@ function RoithiUI:OnInitialize()
     self.db.RegisterCallback(self, "OnNewProfile", "RefreshProfile")
     self.db.RegisterCallback(self, "OnProfileDeleted", "RefreshProfile")
 
-    -- DB Migration Logic: Legacy Manual -> AceDB Profile
+    -- [MIGRATION:TEMPORARY:LegacyManualToAceDB] DB Migration Logic: Legacy Manual -> AceDB Profile
     if _G.RoithiUIDB and not _G.RoithiUIDB.profiles then
         local rawDB = _G.RoithiUIDB
         if rawDB.EnabledModules and not rawDB.profiles then
@@ -223,14 +223,14 @@ function RoithiUI:OnInitialize()
         end
     end
 
-    -- MidnightCastbars Migration (Keep this just in case)
+    -- [MIGRATION:TEMPORARY:MidnightCastbarsDB] MidnightCastbars Migration (Keep this just in case)
     if _G.MidnightCastbarsDB then
         self.db.profile.Castbar = CopyTable(_G.MidnightCastbarsDB)
         _G.MidnightCastbarsDB = nil
         print("|cff00ccffRoithiUI:|r Migrated MidnightCastbarsDB settings to RoithiUIDB.")
     end
 
-    -- Modern RoithiUI typography: upgrade legacy "Friz Quadrata TT" → "Roithi Thick" (runs ONCE on first load only)
+    -- [MIGRATION:TEMPORARY:Typography] Modern RoithiUI typography: upgrade legacy "Friz Quadrata TT" → "Roithi Thick" (runs ONCE on first load only)
     if self.db and self.db.profile and not self.db.profile.migratedTypography then
         local p = self.db.profile
         -- Global font fields
@@ -266,6 +266,11 @@ function RoithiUI:OnInitialize()
         end
         -- Mark as done — will never run again for this profile
         p.migratedTypography = true
+    end
+
+    -- [MIGRATION:TEMPORARY:ObsidianIce] Upgrade untouched legacy defaults to Obsidian & Ice
+    if self.db and self.db.profile and ns.Migrations and ns.Migrations.ApplyObsidianIceMigration then
+        ns.Migrations.ApplyObsidianIceMigration(self.db.profile)
     end
 
     -- Register Options Table (with DualSpec support if available)
@@ -355,6 +360,11 @@ local function RefreshModuleInstance(addon, mod, modName, refreshed, isFallback)
 end
 
 function RoithiUI:RefreshProfile()
+    -- [MIGRATION:TEMPORARY:ObsidianIce] Upgrade legacy defaults when switching, copying, or importing profiles
+    if ns.Migrations and ns.Migrations.ApplyObsidianIceMigration and self.db and self.db.profile then
+        ns.Migrations.ApplyObsidianIceMigration(self.db.profile)
+    end
+
     -- 1. Sync module enable/disable states according to the new profile
     if self.ModuleManager and self.ModuleManager.EnableModules then
         self.ModuleManager:EnableModules()

@@ -42,7 +42,9 @@ ns.Defaults = {
         Theme = "ClassColors",
         barTexture = "Solid",
         font = "Roithi Thick",
+        -- [MIGRATION:TEMPORARY:Typography,ObsidianIce]
         migratedTypography = false,
+        migratedObsidianIce = false,
         tempIndicatorSelect = "quest",
     },
 }

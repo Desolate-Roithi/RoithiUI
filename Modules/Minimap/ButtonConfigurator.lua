@@ -101,7 +101,7 @@ function MinimapMod:RenderButtonTiles(container, tilesTable)
             local badge = tile:CreateFontString(nil, "OVERLAY")
             local utils = (AT and AT.Utils) or (_G.RoithiUI and _G.RoithiUI.Utils)
             if utils and utils.ApplyTypography then
-                utils.ApplyTypography(badge, "Friz Quadrata TT", 9, "OUTLINE", false, "Friz Quadrata TT")
+                utils.ApplyTypography(badge, "Roithi Thick", 9, "OUTLINE", false, "Roithi Thick")
             end
             badge:SetPoint("TOPLEFT", tile, "TOPLEFT", 2, -2)
             tile.badge = badge
@@ -202,19 +202,19 @@ function MinimapMod:RenderButtonTiles(container, tilesTable)
 
         if not isEnabled then
             tile.redX:Show()
-            tile:SetBackdropBorderColor(0.6, 0.1, 0.1, 0.8)
-            tile:SetBackdropColor(0.12, 0.02, 0.02, 0.85)
-            tile.badge:SetTextColor(0.5, 0.5, 0.5, 1)
+            tile:SetBackdropBorderColor(0.80, 0.20, 0.20, 1.0)
+            tile:SetBackdropColor(0.20, 0.06, 0.06, 0.85)
+            tile.badge:SetTextColor(0.78, 0.82, 0.87, 0.6)
         else
             tile.redX:Hide()
             if idx <= visibleCount then
-                tile:SetBackdropBorderColor(1, 0.82, 0, 1)
-                tile:SetBackdropColor(0.2, 0.16, 0.02, 0.8)
-                tile.badge:SetTextColor(1, 0.82, 0, 1)
+                tile:SetBackdropBorderColor(0.30, 0.60, 1.00, 1.0)
+                tile:SetBackdropColor(0.15, 0.35, 0.60, 0.55)
+                tile.badge:SetTextColor(0.20, 0.80, 1.00, 1.0)
             else
-                tile:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
-                tile:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
-                tile.badge:SetTextColor(0.8, 0.8, 0.8, 1)
+                tile:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
+                tile:SetBackdropColor(0.10, 0.10, 0.10, 0.80)
+                tile.badge:SetTextColor(0.78, 0.82, 0.87, 1.0)
             end
         end
 
@@ -238,7 +238,7 @@ function MinimapMod:OpenButtonConfigurator()
 
     if not configuratorFrame then
         local frame = CreateFrame("Frame", "RoithiButtonConfigurator", UIParent, "BackdropTemplate")
-        frame:SetSize(440, 360)
+        frame:SetSize(440, 368)
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 50)
         frame:SetFrameStrata("DIALOG")
         frame:SetMovable(true)
@@ -248,35 +248,30 @@ function MinimapMod:OpenButtonConfigurator()
         frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
         frame:SetClampedToScreen(true)
 
-        LibRoithi.mixins:CreateBackdrop(frame)
-        frame:SetBackdropColor(0.06, 0.06, 0.08, 0.95)
-        frame:SetBackdropBorderColor(0.3, 0.3, 0.3, 1)
-
-        local title = frame:CreateFontString(nil, "OVERLAY")
-        local utils = (AT and AT.Utils) or (_G.RoithiUI and _G.RoithiUI.Utils)
-        if utils and utils.ApplyTypography then
-            utils.ApplyTypography(title, "Friz Quadrata TT", 14, "OUTLINE", false, "Friz Quadrata TT")
+        if AT.UI and AT.UI.CreateWindowChrome then
+            AT.UI.CreateWindowChrome(frame, "RoithiUI", L["Addon Button Arrangement"] or "Addon Button Arrangement")
+        else
+            LibRoithi.mixins:CreateBackdrop(frame)
+            frame:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+            frame:SetBackdropBorderColor(0.20, 0.20, 0.20, 1)
+            local closeBtn = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+            closeBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
+            closeBtn:SetScript("OnClick", function() frame:Hide() end)
         end
-        title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
-        title:SetText(L["Addon Button Arrangement"] or "Addon Button Arrangement")
-        title:SetTextColor(1, 0.82, 0, 1)
 
         local subtitle = frame:CreateFontString(nil, "OVERLAY")
+        local utils = (AT and AT.Utils) or (_G.RoithiUI and _G.RoithiUI.Utils)
         if utils and utils.ApplyTypography then
-            utils.ApplyTypography(subtitle, "Friz Quadrata TT", 10, "OUTLINE", false, "Friz Quadrata TT")
+            utils.ApplyTypography(subtitle, "Roithi Thin", 11, "NONE", true, "Roithi Thin")
         end
-        subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-        subtitle:SetPoint("RIGHT", frame, "RIGHT", -30, 0)
+        subtitle:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -44)
+        subtitle:SetPoint("RIGHT", frame, "RIGHT", -14, 0)
         subtitle:SetJustifyH("LEFT")
         subtitle:SetText(L["Drag icons to reorder. First N buttons are shown in Base view. Click to toggle enable/disable."] or "Drag icons to reorder. First N buttons are shown in Base view. Click to toggle enable/disable.")
-        subtitle:SetTextColor(0.7, 0.7, 0.7, 1)
-
-        local closeBtn = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-        closeBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
-        closeBtn:SetScript("OnClick", function() frame:Hide() end)
+        subtitle:SetTextColor(0.78, 0.82, 0.87, 1)
 
         local container = CreateFrame("Frame", nil, frame)
-        container:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -58)
+        container:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -68)
         container:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 14)
         frame.container = container
 

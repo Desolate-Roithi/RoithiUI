@@ -630,8 +630,8 @@ function ObjectivesMod:SkinProgressBar(bar)
             edgeSize = 1,
             insets = { left = 1, right = 1, top = 1, bottom = 1 },
         })
-        bg:SetBackdropColor(0.08, 0.08, 0.10, 0.8)
-        bg:SetBackdropBorderColor(0.2, 0.2, 0.2, 0.8)
+        bg:SetBackdropColor(0.05, 0.05, 0.05, 0.85)
+        bg:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
         bg:SetFrameLevel(math.max(0, bar:GetFrameLevel() - 1))
         barBackdrops[bar] = bg
     end

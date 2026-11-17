@@ -290,6 +290,9 @@ function Config:RegisterOptions()
 
     if AC and ACD then
         AC:RegisterOptionsTable("RoithiUI", GetOptions)
+        if ns.SettingsShell and ns.SettingsShell.HookAceConfig then
+            ns.SettingsShell.HookAceConfig(ACD)
+        end
         if not self.optionsFrame then
             local success, frame, categoryID = ns.Utils.SafeCall(ACD.AddToBlizOptions, ACD, "RoithiUI", "RoithiUI")
             if success then

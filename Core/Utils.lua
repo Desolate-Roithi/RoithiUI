@@ -381,11 +381,23 @@ end
 
 local function SetErrorButtonEnabled(btn, enabled)
     if not btn then return end
-    if btn.SetEnabled then
+    if btn.SetButtonEnabled then
+        btn:SetButtonEnabled(enabled)
+    elseif btn.SetEnabled then
         btn:SetEnabled(enabled)
     elseif btn.SetAlpha then
         btn:SetAlpha(enabled and 1 or 0.4)
     end
+end
+
+local function MakeErrorViewerBtn(parent, w, h, text, variant)
+    if ns.UI and ns.UI.CreateButton then
+        return ns.UI.CreateButton(parent, w, h, text, variant, 11)
+    end
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w, h)
+    if text then b:SetText(text) end
+    return b
 end
 
 local function FormatErrorMeta(entry)
@@ -441,23 +453,28 @@ local function RefreshErrorViewer(f)
 end
 
 local function CreateErrorViewerHeader(f)
-    f.Title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    f.Title:SetPoint("TOPLEFT", 16, -12)
-    f.Title:SetText("RoithiUI Error Log")
-    ns.Utils.ApplyTypography(f.Title, "Expressway", 14, "OUTLINE", false)
-    if f.Title.SetTextColor then f.Title:SetTextColor(1, 0.82, 0) end
+    local hasUI = ns.UI and ns.UI.CreateWindowChrome
+    if hasUI then
+        local chrome = ns.UI.CreateWindowChrome(f, "RoithiUI", "Error Log")
+        f.Title = chrome and chrome.title
+    else
+        f.Title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+        f.Title:SetPoint("TOPLEFT", 16, -12)
+        f.Title:SetText("RoithiUI Error Log")
+        ns.Utils.ApplyTypography(f.Title, "Roithi Thick", 14, "NONE", true)
+        if f.Title.SetTextColor then f.Title:SetTextColor(0.94, 0.96, 1.0) end
+    end
 
-    f.SessionBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.SessionBtn:SetSize(145, 22)
-    f.SessionBtn:SetPoint("TOPLEFT", 16, -38)
+    local topY = hasUI and -46 or -38
+    f.SessionBtn = MakeErrorViewerBtn(f, 150, 22, nil, "Default")
+    f.SessionBtn:SetPoint("TOPLEFT", 16, topY)
     f.SessionBtn:SetScript("OnClick", function()
         f.sessionOnly = true
         f.currentIndex = nil
         RefreshErrorViewer(f)
     end)
 
-    f.AllBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.AllBtn:SetSize(130, 22)
+    f.AllBtn = MakeErrorViewerBtn(f, 135, 22, nil, "Default")
     f.AllBtn:SetPoint("LEFT", f.SessionBtn, "RIGHT", 6, 0)
     f.AllBtn:SetScript("OnClick", function()
         f.sessionOnly = false
@@ -465,10 +482,8 @@ local function CreateErrorViewerHeader(f)
         RefreshErrorViewer(f)
     end)
 
-    f.PrevBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.PrevBtn:SetSize(60, 22)
-    f.PrevBtn:SetPoint("TOPLEFT", 16, -66)
-    f.PrevBtn:SetText("< Prev")
+    f.PrevBtn = MakeErrorViewerBtn(f, 64, 22, "< Prev", "Default")
+    f.PrevBtn:SetPoint("TOPLEFT", 16, topY - 28)
     f.PrevBtn:SetScript("OnClick", function()
         if (f.currentIndex or 0) > 1 then
             f.currentIndex = f.currentIndex - 1
@@ -478,12 +493,10 @@ local function CreateErrorViewerHeader(f)
 
     f.Counter = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.Counter:SetPoint("LEFT", f.PrevBtn, "RIGHT", 8, 0)
-    ns.Utils.ApplyTypography(f.Counter, "Expressway", 12, "OUTLINE", false)
+    ns.Utils.ApplyTypography(f.Counter, "Roithi Thick", 12, "NONE", true)
 
-    f.NextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.NextBtn:SetSize(60, 22)
+    f.NextBtn = MakeErrorViewerBtn(f, 64, 22, "Next >", "Default")
     f.NextBtn:SetPoint("LEFT", f.Counter, "RIGHT", 8, 0)
-    f.NextBtn:SetText("Next >")
     f.NextBtn:SetScript("OnClick", function()
         local entries = ns.Utils.GetErrorLog(f.sessionOnly)
         if (f.currentIndex or 0) < #entries then
@@ -493,15 +506,16 @@ local function CreateErrorViewerHeader(f)
     end)
 
     f.Meta = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.Meta:SetPoint("RIGHT", f, "TOPRIGHT", -16, -77)
-    ns.Utils.ApplyTypography(f.Meta, "Expressway", 11, "OUTLINE", false)
-    if f.Meta.SetTextColor then f.Meta:SetTextColor(0.75, 0.75, 0.75) end
+    f.Meta:SetPoint("RIGHT", f, "TOPRIGHT", -16, topY - 39)
+    ns.Utils.ApplyTypography(f.Meta, "Roithi Thin", 11, "NONE", true)
+    if f.Meta.SetTextColor then f.Meta:SetTextColor(0.78, 0.82, 0.87) end
 end
 
 local function CreateErrorViewerBody(f)
     f.Scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    f.Scroll:SetPoint("TOPLEFT", 16, -96)
-    f.Scroll:SetPoint("BOTTOMRIGHT", -32, 42)
+    f.Scroll:SetPoint("TOPLEFT", 16, -104)
+    f.Scroll:SetPoint("BOTTOMRIGHT", -24, 42)
+    if ns.UI and ns.UI.StyleScrollBar then ns.UI.StyleScrollBar(f.Scroll) end
 
     f.EditBox = CreateFrame("EditBox", nil, f.Scroll)
     f.EditBox:SetMultiLine(true)
@@ -511,29 +525,23 @@ local function CreateErrorViewerBody(f)
     f.EditBox:SetScript("OnEscapePressed", function() f:Hide() end)
     f.Scroll:SetScrollChild(f.EditBox)
 
-    f.SelectBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.SelectBtn:SetSize(95, 24)
+    f.SelectBtn = MakeErrorViewerBtn(f, 95, 24, "Select All", "Primary")
     f.SelectBtn:SetPoint("BOTTOMLEFT", 16, 10)
-    f.SelectBtn:SetText("Select All")
     f.SelectBtn:SetScript("OnClick", function()
         if f.EditBox.SetFocus then f.EditBox:SetFocus() end
         f.EditBox:HighlightText()
     end)
 
-    f.ClearBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.ClearBtn:SetSize(90, 24)
+    f.ClearBtn = MakeErrorViewerBtn(f, 90, 24, "Clear", "Destructive")
     f.ClearBtn:SetPoint("LEFT", f.SelectBtn, "RIGHT", 8, 0)
-    f.ClearBtn:SetText("Clear")
     f.ClearBtn:SetScript("OnClick", function()
         ns.Utils.ClearErrorLog(f.sessionOnly)
         f.currentIndex = nil
         RefreshErrorViewer(f)
     end)
 
-    f.CopyAllBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.CopyAllBtn:SetSize(95, 24)
+    f.CopyAllBtn = MakeErrorViewerBtn(f, 95, 24, "Copy All", "Default")
     f.CopyAllBtn:SetPoint("LEFT", f.ClearBtn, "RIGHT", 8, 0)
-    f.CopyAllBtn:SetText("Copy All")
     f.CopyAllBtn:SetScript("OnClick", function()
         local entries = ns.Utils.GetErrorLog(f.sessionOnly)
         if #entries == 0 then return end
@@ -546,18 +554,16 @@ local function CreateErrorViewerBody(f)
         f.EditBox:HighlightText()
     end)
 
-    f.CloseBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.CloseBtn:SetSize(95, 24)
-    f.CloseBtn:SetPoint("BOTTOMRIGHT", -16, 10)
     local L = _G.LibStub and _G.LibStub("AceLocale-3.0", true) and _G.LibStub("AceLocale-3.0"):GetLocale("RoithiUI", true)
-    f.CloseBtn:SetText((L and L["Close"]) or "Close")
+    f.CloseBtn = MakeErrorViewerBtn(f, 95, 24, (L and L["Close"]) or "Close", "Default")
+    f.CloseBtn:SetPoint("BOTTOMRIGHT", -16, 10)
     f.CloseBtn:SetScript("OnClick", function() f:Hide() end)
 end
 
 function ns.Utils.ShowErrorViewer(requestedIndex)
     local f = _G.RoithiUIErrorFrame or CreateFrame("Frame", "RoithiUIErrorFrame", UIParent, "BackdropTemplate")
     if not f.EditBox then
-        f:SetSize(640, 460)
+        f:SetSize(640, 468)
         f:SetPoint("CENTER")
         if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
         f:SetMovable(true)
@@ -565,17 +571,12 @@ function ns.Utils.ShowErrorViewer(requestedIndex)
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        if f.SetBackdrop then
-            f:SetBackdrop({
-                bgFile = "Interface\\Buttons\\WHITE8x8",
-                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                tile = true,
-                tileSize = 16,
-                edgeSize = 14,
-                insets = { left = 3, right = 3, top = 3, bottom = 3 },
-            })
-            if f.SetBackdropColor then f:SetBackdropColor(0.06, 0.06, 0.08, 0.95) end
-            if f.SetBackdropBorderColor then f:SetBackdropBorderColor(0.35, 0.35, 0.4, 1) end
+        if ns.Theme and ns.Theme.ApplyBackdrop then
+            ns.Theme.ApplyBackdrop(f, ns.Theme.Colors.ObsidianSurface, ns.Theme.Colors.SlateBorder)
+        elseif f.SetBackdrop then
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            if f.SetBackdropColor then f:SetBackdropColor(0.05, 0.05, 0.05, 0.95) end
+            if f.SetBackdropBorderColor then f:SetBackdropBorderColor(0.20, 0.20, 0.20, 1) end
         end
         if type(_G.UISpecialFrames) == "table" then
             local listed = false
