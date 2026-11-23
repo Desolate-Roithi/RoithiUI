@@ -13,8 +13,6 @@ local skinnedBars = objState.skinnedBars
 local headerDividers = objState.headerDividers
 local titleFSCache = objState.titleFSCache
 local SUB_TRACKERS = objState.SUB_TRACKERS
-local hoverHookedBlocks = objState.hoverHookedBlocks or setmetatable({}, { __mode = "k" })
-objState.hoverHookedBlocks = hoverHookedBlocks
 local barBackdrops = objState.barBackdrops or setmetatable({}, { __mode = "k" })
 objState.barBackdrops = barBackdrops
 
@@ -54,7 +52,54 @@ function ObjectivesMod:GetFontPath(fontKey)
     return "Interface\\AddOns\\RoithiUI\\Media\\Fonts\\Expressway.ttf"
 end
 
-local itemButtonOwnerBlock = setmetatable({}, { __mode = "k" })
+local function IsRegionType(reg, objType)
+    return reg and ((reg.GetObjectType and reg:GetObjectType() == objType) or (reg.IsObjectType and reg:IsObjectType(objType)))
+end
+
+local function TintButtonRegions(mb, r, g, b, tintFn)
+    local count = select("#", mb:GetRegions())
+    for i = 1, count do
+        local rg = select(i, mb:GetRegions())
+        if IsRegionType(rg, "Texture") then
+            tintFn(rg)
+        end
+    end
+end
+
+local function KeepButtonRegions(mb, keep)
+    local count = select("#", mb:GetRegions())
+    for i = 1, count do
+        local reg = select(i, mb:GetRegions())
+        if reg then
+            keep[reg] = true
+        end
+    end
+end
+
+local function ClearHeaderTextureRegions(header, keep)
+    local count = select("#", header:GetRegions())
+    for i = 1, count do
+        local region = select(i, header:GetRegions())
+        if IsRegionType(region, "Texture") and not keep[region] and region.SetTexture then
+            region:SetTexture("")
+        end
+    end
+end
+
+local function FindHeaderFontString(header)
+    local count = select("#", header:GetRegions())
+    for i = 1, count do
+        local region = select(i, header:GetRegions())
+        if IsRegionType(region, "FontString") then
+            return region
+        end
+    end
+    return nil
+end
+
+local headerKeepScratch = {}
+local HEADER_DECOR_NAMES = { "Background", "Line", "LineSheen", "LineGlow", "Divider", "Sheen", "Glow", "Stripe" }
+local BAR_DECOR_NAMES = { "Border", "BorderLeft", "BorderRight", "BorderMid", "BarFrame", "BarFrame2", "BarFrame3", "BarBG", "IconBG", "Sheen" }
 
 function ObjectivesMod:SkinHeader(header)
     if not header then return end
@@ -106,61 +151,40 @@ function ObjectivesMod:SkinHeader(header)
         tint(mb.GetHighlightTexture and mb:GetHighlightTexture())
         tint(mb.GetDisabledTexture and mb:GetDisabledTexture())
         if mb.GetRegions then
-            for _, rg in ipairs({ mb:GetRegions() }) do
-                if rg and ((rg.GetObjectType and rg:GetObjectType() == "Texture") or (rg.IsObjectType and rg:IsObjectType("Texture"))) then
-                    tint(rg)
-                end
-            end
+            TintButtonRegions(mb, r, g, b, tint)
         end
     end
 
-    -- Build keep table for MinimizeButton textures so StripTextures does not blank them
-    local keep = {}
+    for k in pairs(headerKeepScratch) do headerKeepScratch[k] = nil end
     if mb then
-        keep[mb] = true
-        if mb.GetNormalTexture and mb:GetNormalTexture() then keep[mb:GetNormalTexture()] = true end
-        if mb.GetPushedTexture and mb:GetPushedTexture() then keep[mb:GetPushedTexture()] = true end
-        if mb.GetHighlightTexture and mb:GetHighlightTexture() then keep[mb:GetHighlightTexture()] = true end
-        if mb.GetDisabledTexture and mb:GetDisabledTexture() then keep[mb:GetDisabledTexture()] = true end
+        headerKeepScratch[mb] = true
+        if mb.GetNormalTexture and mb:GetNormalTexture() then headerKeepScratch[mb:GetNormalTexture()] = true end
+        if mb.GetPushedTexture and mb:GetPushedTexture() then headerKeepScratch[mb:GetPushedTexture()] = true end
+        if mb.GetHighlightTexture and mb:GetHighlightTexture() then headerKeepScratch[mb:GetHighlightTexture()] = true end
+        if mb.GetDisabledTexture and mb:GetDisabledTexture() then headerKeepScratch[mb:GetDisabledTexture()] = true end
         if mb.GetRegions then
-            for _, reg in ipairs({ mb:GetRegions() }) do
-                keep[reg] = true
-            end
+            KeepButtonRegions(mb, headerKeepScratch)
         end
     end
     if headerDividers[header] then
-        keep[headerDividers[header]] = true
+        headerKeepScratch[headerDividers[header]] = true
     end
 
     -- Strip decorative textures via SetTexture("") ONLY (anti-taint pattern from EllesmereUI)
-    local decorNames = { "Background", "Line", "LineSheen", "LineGlow", "Divider", "Sheen", "Glow", "Stripe" }
-    for _, k in ipairs(decorNames) do
+    for _, k in ipairs(HEADER_DECOR_NAMES) do
         local tex = header[k]
-        if tex and not keep[tex] and tex.SetTexture then
+        if tex and not headerKeepScratch[tex] and tex.SetTexture then
             tex:SetTexture("")
         end
     end
 
-    -- Sweep top-level texture regions
     if header.GetRegions then
-        for _, region in ipairs({ header:GetRegions() }) do
-            if region and ((region.GetObjectType and region:GetObjectType() == "Texture") or (region.IsObjectType and region:IsObjectType("Texture"))) then
-                if not keep[region] and region.SetTexture then
-                    region:SetTexture("")
-                end
-            end
-        end
+        ClearHeaderTextureRegions(header, headerKeepScratch)
     end
 
-    -- Style FontString
     local text = header.Text or header.Title or header.Label or header.HeaderText
     if not text and header.GetRegions then
-        for _, region in ipairs({ header:GetRegions() }) do
-            if region and ((region.GetObjectType and region:GetObjectType() == "FontString") or (region.IsObjectType and region:IsObjectType("FontString"))) then
-                text = region
-                break
-            end
-        end
+        text = FindHeaderFontString(header)
     end
     if text then
         local font = self:GetFontPath("headerFont")
@@ -260,42 +284,11 @@ function ObjectivesMod:ApplyMasterHeaderVisibility()
     if self.db and self.db.attachedToMinimap ~= false then
         if self.ApplyScaleAndHeight then self:ApplyScaleAndHeight() end
         if self.ApplyPosition then self:ApplyPosition() end
-        if self.RefreshTrackers then self:RefreshTrackers() end
+    end
+    if self.RenderCustomQuestTracker then
+        self:RenderCustomQuestTracker()
     end
 end
-
-local function HookOrSetScript(frame, script, handler)
-    if not frame then return end
-    if frame.HookScript then
-        ns.Utils.SafeCall(frame.HookScript, frame, script, handler)
-    end
-end
-
-local origHeaderClick = setmetatable({}, { __mode = "k" })
-
-local lastClickTime = 0
-local lastClickBlock = nil
-local function HandleBlockClick(block, mouseButton)
-    if not block then return end
-    local now = (_G.GetTime and _G.GetTime()) or 0
-    if block == lastClickBlock and (now - lastClickTime) < 0.2 then
-        return
-    end
-    if _G.IsControlKeyDown and _G.IsControlKeyDown() then
-        lastClickTime = now
-        lastClickBlock = block
-        if ObjectivesMod.TogglePinQuest then
-            ObjectivesMod:TogglePinQuest(block)
-        end
-    elseif (_G.IsAltKeyDown and _G.IsAltKeyDown()) or mouseButton == "MiddleButton" then
-        lastClickTime = now
-        lastClickBlock = block
-        if ObjectivesMod.ToggleSuperTrackQuest then
-            ObjectivesMod:ToggleSuperTrackQuest(block)
-        end
-    end
-end
-
 
 function ObjectivesMod:ApplyQuestIconVisibility(block)
     if not block then return end
@@ -307,140 +300,14 @@ function ObjectivesMod:ApplyQuestIconVisibility(block)
     end
 end
 
-local skinnedItemButtons = setmetatable({}, { __mode = "k" })
-
-function ObjectivesMod:SkinQuestItemButton(block, itemBtn)
-    if not itemBtn then return end
-
-    if _G.InCombatLockdown and _G.InCombatLockdown() then
-        self.pendingItemButtonSkins = self.pendingItemButtonSkins or {}
-        self.pendingItemButtonSkins[itemBtn] = block
-        return
-    end
-
-    if itemBtn.SetFrameStrata then
-        itemBtn:SetFrameStrata("HIGH")
-    end
-    if itemBtn.SetFrameLevel and block and block.GetFrameLevel then
-        itemBtn:SetFrameLevel(block:GetFrameLevel() + 30)
-    end
-    if itemBtn.EnableMouse then
-        itemBtn:EnableMouse(true)
-    end
-
-    if block and block.SetMouseClickEnabled then
-        block:SetMouseClickEnabled(false)
-        if block.SetMouseMotionEnabled then
-            block:SetMouseMotionEnabled(true)
-        end
-    end
-
-    itemButtonOwnerBlock[itemBtn] = block
-
-    if not skinnedItemButtons[itemBtn] then
-        skinnedItemButtons[itemBtn] = true
-        if itemBtn.HookScript then
-            itemBtn:HookScript("OnEnter", function()
-                local b = itemButtonOwnerBlock[itemBtn]
-                if b then
-                    if self.HandleBlockEnter then
-                        self:HandleBlockEnter(b)
-                    elseif self.UpdateBlockHoverObjectives then
-                        self:UpdateBlockHoverObjectives(b, true)
-                    end
-                end
-            end)
-            itemBtn:HookScript("OnLeave", function()
-                local b = itemButtonOwnerBlock[itemBtn]
-                if b then
-                    if self.HandleBlockLeave then
-                        self:HandleBlockLeave(b)
-                    elseif self.UpdateBlockHoverObjectives then
-                        self:UpdateBlockHoverObjectives(b, false)
-                    end
-                end
-            end)
-        end
-    end
-end
-
-local function OnBlockAddRightEdgeFrame(self, b)
-    if b and b.used ~= false then
-        local rightBtn = b.itemButton or b.ItemButton or (b.GetItemButton and b:GetItemButton())
-        if rightBtn and self.SkinQuestItemButton then
-            self:SkinQuestItemButton(b, rightBtn)
-        end
-    end
-end
-
-local function OnBlockAddPOIButton(self, b)
-    if b and b.used ~= false and self.ApplyQuestIconVisibility then
-        self:ApplyQuestIconVisibility(b)
-    end
-end
-
-local function OnBlockAddProgressBar(self, b)
-    local bar = b and b.lastRegion
-    if bar and self.SkinProgressBar then
-        self:SkinProgressBar(bar)
-    end
-end
-
-local function OnBlockSetHeader(self, b)
-    if b and self.ApplyQuestLevelToTitle then
-        self:ApplyQuestLevelToTitle(b)
-    end
-end
-
-local function OnBlockUpdateHighlight(self, b)
-    if not b or b.used == false then return end
-    local tFS = (self.GetBlockTitleFS and self:GetBlockTitleFS(b)) or titleFSCache[b]
-    if tFS and tFS.SetTextColor then
-        local titleC = self.db.titleColor or (self.defaultSettings and self.defaultSettings.titleColor) or { r = 0.94, g = 0.96, b = 1.0 }
-        tFS:SetTextColor(titleC.r or 0.94, titleC.g or 0.96, titleC.b or 1.0, 1.0)
-    end
-    if self.ApplyQuestLevelToTitle then
-        self:ApplyQuestLevelToTitle(b)
-    end
-    local oc = self.db.objectiveColor or (self.defaultSettings and self.defaultSettings.objectiveColor) or { r = 0.93, g = 0.95, b = 0.98 }
-    local lines = b.usedLines or b.lines
-    if lines then
-        for _, line in pairs(lines) do
-            if line.Text and line.Text.SetTextColor then
-                line.Text:SetTextColor(oc.r or 0.93, oc.g or 0.95, oc.b or 0.98, 1.0)
-            end
-            if line.Dash and line.Dash.SetTextColor then
-                line.Dash:SetTextColor(oc.r or 0.93, oc.g or 0.95, oc.b or 0.98, 1.0)
-            end
-        end
-    end
-end
-
 function ObjectivesMod:SkinBlock(block)
     if not block or type(block) ~= "table" then return end
     if not (block.IsObjectType or block.GetObjectType or block.SetPoint) then return end
-
-    local itemBtn = block.itemButton or block.ItemButton or (block.GetItemButton and block:GetItemButton())
-    if itemBtn then
-        self:SkinQuestItemButton(block, itemBtn)
-    end
-
-    if block.AddRightEdgeFrame and not self:IsHooked(block, "AddRightEdgeFrame") then
-        self:SecureHook(block, "AddRightEdgeFrame", function(b)
-            ns.Utils.SafeCall(OnBlockAddRightEdgeFrame, self, b)
-        end)
-    end
-
-    if skinnedBlocks[block] then
-        if self.ApplyQuestLevelToTitle then
-            ns.Utils.SafeCall(self.ApplyQuestLevelToTitle, self, block)
-        end
-        if self.UpdateBlockHoverObjectives then
-            local isHovered = self.IsMouseOverBlock and self:IsMouseOverBlock(block)
-            self:UpdateBlockHoverObjectives(block, isHovered or false)
-        end
+    local parentMod = block.parentModule
+    if parentMod and (parentMod == _G.QuestObjectiveTracker or parentMod == _G.CampaignQuestObjectiveTracker or (objState.SharesWidgetPool and objState.SharesWidgetPool(parentMod))) then
         return
     end
+
     skinnedBlocks[block] = true
 
     local font = self:GetFontPath("titleFont")
@@ -456,26 +323,6 @@ function ObjectivesMod:SkinBlock(block)
         if titleFS.SetTextColor then
             titleFS:SetTextColor(tc.r or 0.94, tc.g or 0.96, tc.b or 1.0, 1.0)
         end
-        if self.ApplyQuestLevelToTitle then
-            self:ApplyQuestLevelToTitle(block)
-        end
-    end
-
-    local offsetX = (self.db and self.db.blockOffsetX) or 4
-    if block.SetPoint then
-        local parent = (block.GetParent and block:GetParent())
-        if parent then
-            block:SetPoint("LEFT", parent, "LEFT", offsetX, 0)
-        else
-            block:SetPoint("LEFT", offsetX, 0)
-        end
-    end
-
-    self:ApplyQuestIconVisibility(block)
-    if block.AddPOIButton and not self:IsHooked(block, "AddPOIButton") then
-        self:SecureHook(block, "AddPOIButton", function(b)
-            ns.Utils.SafeCall(OnBlockAddPOIButton, self, b)
-        end)
     end
 
     if block.lines then
@@ -487,90 +334,6 @@ function ObjectivesMod:SkinBlock(block)
         for _, line in pairs(block.usedLines) do
             self:StyleObjectiveLine(line)
         end
-    end
-
-    if block.AddProgressBar and not self:IsHooked(block, "AddProgressBar") then
-        self:SecureHook(block, "AddProgressBar", function(b)
-            ns.Utils.SafeCall(OnBlockAddProgressBar, self, b)
-        end)
-    end
-
-    if block.SetHeader and not self:IsHooked(block, "SetHeader") then
-        self:SecureHook(block, "SetHeader", function(b)
-            ns.Utils.SafeCall(OnBlockSetHeader, self, b)
-        end)
-    end
-
-    if block.UpdateHighlight and not self:IsHooked(block, "UpdateHighlight") then
-        self:SecureHook(block, "UpdateHighlight", function(b)
-            ns.Utils.SafeCall(OnBlockUpdateHighlight, self, b)
-        end)
-    end
-
-    if not hoverHookedBlocks[block] then
-        hoverHookedBlocks[block] = true
-        if block.EnableMouse then block:EnableMouse(true) end
-        if block.HookScript then
-            block:HookScript("OnEnter", function(b)
-                if self.HandleBlockEnter then
-                    self:HandleBlockEnter(b)
-                elseif self.UpdateBlockHoverObjectives then
-                    self:UpdateBlockHoverObjectives(b, true)
-                end
-            end)
-            block:HookScript("OnLeave", function(b)
-                if self.HandleBlockLeave then
-                    self:HandleBlockLeave(b)
-                elseif self.UpdateBlockHoverObjectives then
-                    self:UpdateBlockHoverObjectives(b, false)
-                end
-            end)
-        end
-        HookOrSetScript(block, "OnMouseDown", function(b, btn)
-            if btn == "MiddleButton" or (_G.IsAltKeyDown and _G.IsAltKeyDown()) or (_G.IsControlKeyDown and _G.IsControlKeyDown()) then
-                HandleBlockClick(b, btn)
-            end
-        end)
-        if block.HeaderButton then
-            if block.HeaderButton.HookScript then
-                block.HeaderButton:HookScript("OnEnter", function()
-                    if self.HandleBlockEnter then
-                        self:HandleBlockEnter(block)
-                    elseif self.UpdateBlockHoverObjectives then
-                        self:UpdateBlockHoverObjectives(block, true)
-                    end
-                end)
-                block.HeaderButton:HookScript("OnLeave", function()
-                    if self.HandleBlockLeave then
-                        self:HandleBlockLeave(block)
-                    elseif self.UpdateBlockHoverObjectives then
-                        self:UpdateBlockHoverObjectives(block, false)
-                    end
-                end)
-            end
-            if not origHeaderClick[block.HeaderButton] then
-                origHeaderClick[block.HeaderButton] = true
-                if block.HeaderButton.HookScript then
-                    block.HeaderButton:HookScript("OnClick", function(_, btn)
-                        local isCtrl = _G.IsControlKeyDown and _G.IsControlKeyDown()
-                        local isAlt = _G.IsAltKeyDown and _G.IsAltKeyDown()
-                        if isCtrl or isAlt or btn == "MiddleButton" then
-                            HandleBlockClick(block, btn)
-                        end
-                    end)
-                    block.HeaderButton:HookScript("OnMouseDown", function(_, btn)
-                        if btn == "MiddleButton" then
-                            HandleBlockClick(block, btn)
-                        end
-                    end)
-                end
-            end
-        end
-    end
-
-    if self.UpdateBlockHoverObjectives then
-        local isHovered = self.IsMouseOverBlock and self:IsMouseOverBlock(block)
-        self:UpdateBlockHoverObjectives(block, isHovered or false)
     end
 end
 
@@ -597,67 +360,72 @@ function ObjectivesMod:StyleObjectiveLine(line)
     end
 end
 
-function ObjectivesMod:SkinProgressBar(bar)
-    if not bar or skinnedBars[bar] then return end
-    if not self.db.skinProgressBars then return end
+function ObjectivesMod:SkinProgressBar(bar, forceRefresh)
+    if not bar then return end
+    if skinnedBars[bar] and not forceRefresh then return end
     skinnedBars[bar] = true
 
-    local barTex = LibRoithi:GetStatusBarTexture(self.db.progressBarTexture)
-    local height = self.db.progressBarHeight or 8
-
     local sb = bar.Bar or bar
-    if bar.Bar and bar.Bar ~= bar and bar.Bar.ClearAllPoints and bar.Bar.SetPoint then
-        bar.Bar:ClearAllPoints()
-        bar.Bar:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
-        bar.Bar:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
-    end
-
-    if sb and sb.SetStatusBarTexture then
-        sb:SetStatusBarTexture(barTex)
-        if sb.SetHeight then sb:SetHeight(height) end
-    end
-
-    if bar.SetHeight then bar:SetHeight(height) end
-
+    local skinBars = self.db and self.db.skinProgressBars == true
+    local height = (self.db and self.db.progressBarHeight) or 8
     local bg = barBackdrops[bar]
-    if not bg then
-        bg = CreateFrame("Frame", nil, bar, "BackdropTemplate")
-        bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
-        bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
-        bg:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = "Interface\\Buttons\\WHITE8X8",
-            edgeSize = 1,
-            insets = { left = 1, right = 1, top = 1, bottom = 1 },
-        })
-        bg:SetBackdropColor(0.05, 0.05, 0.05, 0.85)
-        bg:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
-        bg:SetFrameLevel(math.max(0, bar:GetFrameLevel() - 1))
-        barBackdrops[bar] = bg
-    end
-    if bg then
-        local isShown = bar.IsShown and bar:IsShown()
-        bg:SetShown(isShown)
-        bg:SetAlpha((bar.GetAlpha and bar:GetAlpha()) or 1)
-    end
 
-    if sb and sb.GetRegions then
-        local activeBarTex = sb.GetStatusBarTexture and sb:GetStatusBarTexture()
-        for regionIdx, region in ipairs({ sb:GetRegions() }) do
-            if region and region.IsObjectType and region:IsObjectType("Texture") and region ~= activeBarTex then
-                if region.SetAlpha then
-                    region:SetAlpha(0)
+    if skinBars then
+        local barTex = LibRoithi:GetStatusBarTexture(self.db.progressBarTexture)
+        if bar.Bar and bar.Bar ~= bar and bar.Bar.ClearAllPoints and bar.Bar.SetPoint then
+            bar.Bar:ClearAllPoints()
+            bar.Bar:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+            bar.Bar:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+        end
+
+        if sb and sb.SetStatusBarTexture then
+            sb:SetStatusBarTexture(barTex)
+            if sb.SetHeight then sb:SetHeight(height) end
+        end
+        if bar.SetHeight then bar:SetHeight(height) end
+
+        if not bg then
+            bg = CreateFrame("Frame", nil, bar, "BackdropTemplate")
+            bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+            bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+            bg:SetBackdrop({
+                bgFile = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Buttons\\WHITE8X8",
+                edgeSize = 1,
+                insets = { left = 1, right = 1, top = 1, bottom = 1 },
+            })
+            bg:SetBackdropColor(0.05, 0.05, 0.05, 0.85)
+            bg:SetBackdropBorderColor(0.20, 0.20, 0.20, 1.0)
+            bg:SetFrameLevel(math.max(0, bar:GetFrameLevel() - 1))
+            barBackdrops[bar] = bg
+        end
+        if bg then
+            local isShown = bar.IsShown and bar:IsShown()
+            bg:SetShown(isShown)
+            bg:SetAlpha((bar.GetAlpha and bar:GetAlpha()) or 1)
+        end
+
+        if sb and sb.GetRegions then
+            local activeBarTex = sb.GetStatusBarTexture and sb:GetStatusBarTexture()
+            local numBarRegions = select("#", sb:GetRegions())
+            for regionIdx = 1, numBarRegions do
+                local region = select(regionIdx, sb:GetRegions())
+                if region and region.IsObjectType and region:IsObjectType("Texture") and region ~= activeBarTex then
+                    if region.SetAlpha then
+                        region:SetAlpha(0)
+                    end
                 end
             end
         end
-    end
 
-    local decorNames = { "Border", "BorderLeft", "BorderRight", "BorderMid", "BarFrame", "BarFrame2", "BarFrame3", "BarBG", "IconBG", "Sheen" }
-    for decorIdx, k in ipairs(decorNames) do
-        local tex = bar[k] or (sb and sb[k])
-        if tex and tex.SetAlpha then
-            tex:SetAlpha(0)
+        for _, k in ipairs(BAR_DECOR_NAMES) do
+            local tex = bar[k] or (sb and sb[k])
+            if tex and tex.SetAlpha then
+                tex:SetAlpha(0)
+            end
         end
+    elseif bg and bg.Hide then
+        bg:Hide()
     end
 
     local label = (sb and sb.Label) or bar.Label
@@ -673,18 +441,37 @@ function ObjectivesMod:SkinProgressBar(bar)
     end
 end
 
+local function IsQuestOrWidgetModule(module)
+    if not module then return true end
+    if module == _G.QuestObjectiveTracker or module == _G.CampaignQuestObjectiveTracker then
+        return true
+    end
+    return (objState.SharesWidgetPool and objState.SharesWidgetPool(module)) == true
+end
+
+local function SkinUnseenBlock(block)
+    if not skinnedBlocks[block] then
+        ObjectivesMod:SkinBlock(block)
+    end
+end
+
+local function SkinBlizzardModuleVisitor(module)
+    if module and module ~= _G.QuestObjectiveTracker and module ~= _G.CampaignQuestObjectiveTracker then
+        if module.Header then
+            ObjectivesMod:SkinHeader(module.Header)
+        end
+        if not IsQuestOrWidgetModule(module) then
+            ObjectivesMod:SkinExistingBlocks(module)
+        end
+    end
+end
+
 function ObjectivesMod:SkinExistingBlocks(tracker)
-    if not tracker then return end
-    local isShared = objState.SharesWidgetPool and objState.SharesWidgetPool(tracker)
-    if isShared then return end
+    if not tracker or IsQuestOrWidgetModule(tracker) then return end
 
     local forEachBlock = objState.ForEachTrackerBlock or self.ForEachTrackerBlock
     if forEachBlock then
-        forEachBlock(tracker, function(block)
-            if not skinnedBlocks[block] then
-                self:SkinBlock(block)
-            end
-        end)
+        forEachBlock(tracker, SkinUnseenBlock)
     end
 
     if tracker.usedProgressBars then
@@ -694,7 +481,7 @@ function ObjectivesMod:SkinExistingBlocks(tracker)
     end
 end
 
-function ObjectivesMod:SkinAllExisting()
+function ObjectivesMod:SkinNonQuestBlizzardTrackers()
     local otf = _G.ObjectiveTrackerFrame
     if not otf or not self.db or not self.db.enabled then return end
 
@@ -706,41 +493,24 @@ function ObjectivesMod:SkinAllExisting()
     end
 
     local sot = _G.ScenarioObjectiveTracker
-    if sot then
-        if sot.Header then
-            self:SkinHeader(sot.Header)
-        end
-        if sot.StageBlock and self.SkinStageBlock then
-            self:SkinStageBlock(sot.StageBlock)
-        end
-        if self.AlignScenarioElements then
-            self:AlignScenarioElements()
-        end
+    if sot and sot.Header then
+        self:SkinHeader(sot.Header)
     end
 
     if otf.ForEachModule then
-        otf:ForEachModule(function(module)
-            if module then
-                if module.Header then
-                    self:SkinHeader(module.Header)
-                end
-                if not (objState.SharesWidgetPool and objState.SharesWidgetPool(module)) then
-                    self:SkinExistingBlocks(module)
-                end
-            end
-        end)
+        otf:ForEachModule(SkinBlizzardModuleVisitor)
     elseif otf.modules then
         for _, module in ipairs(otf.modules) do
-            if module then
-                if module.Header then
-                    self:SkinHeader(module.Header)
-                end
-                if not (objState.SharesWidgetPool and objState.SharesWidgetPool(module)) then
-                    self:SkinExistingBlocks(module)
-                end
-            end
+            SkinBlizzardModuleVisitor(module)
         end
     end
+end
+
+function ObjectivesMod:SkinAllExisting()
+    local otf = _G.ObjectiveTrackerFrame
+    if not otf or not self.db or not self.db.enabled then return end
+
+    self:SkinNonQuestBlizzardTrackers()
 
     local titleFont = self:GetFontPath("titleFont")
     local objFont = self:GetFontPath("objectiveFont")
@@ -752,18 +522,9 @@ function ObjectivesMod:SkinAllExisting()
     local oc = self.db.objectiveColor or (self.defaultSettings and self.defaultSettings.objectiveColor) or { r = 0.93, g = 0.95, b = 0.98 }
     local titleShadow = self:GetFontShadow("titleFontShadow")
     local objShadow = self:GetFontShadow("objectiveFontShadow")
-    local offsetX = (self.db and self.db.blockOffsetX) or 4
 
     for block in pairs(skinnedBlocks) do
         if type(block) == "table" and block.used ~= false and (block.IsShown and block:IsShown()) then
-            if block.SetPoint then
-                local parent = (block.GetParent and block:GetParent())
-                if parent then
-                    block:SetPoint("LEFT", parent, "LEFT", offsetX, 0)
-                else
-                    block:SetPoint("LEFT", offsetX, 0)
-                end
-            end
             local titleFS = (self.GetBlockTitleFS and self:GetBlockTitleFS(block)) or titleFSCache[block]
             if titleFS and titleFS.SetFont then
                 ApplyTypographySafe(titleFS, titleFont, titleSize, titleOutline, titleShadow)
@@ -788,18 +549,11 @@ function ObjectivesMod:SkinAllExisting()
                     end
                 end)
             end
-
-            if self.ApplyQuestLevelToTitle then
-                self:ApplyQuestLevelToTitle(block)
-            end
-            if self.ApplyQuestIconVisibility then
-                self:ApplyQuestIconVisibility(block)
-            end
-            if (block.usedLines or block.lines or block.HeaderText) and self.UpdateBlockHoverObjectives then
-                local isHovered = (block.IsMouseOver and block:IsMouseOver()) or (block.HeaderButton and block.HeaderButton.IsMouseOver and block.HeaderButton:IsMouseOver())
-                self:UpdateBlockHoverObjectives(block, isHovered or false)
-            end
         end
+    end
+
+    if self.RenderCustomQuestTracker then
+        self:RenderCustomQuestTracker()
     end
 end
 
@@ -841,16 +595,10 @@ function ObjectivesMod:UpdateFonts()
     end
 
     local sot = _G.ScenarioObjectiveTracker
-    if sot then
-        if sot.Header and sot.Header.Text and sot.Header.Text.SetFont then
-            ApplyTypographySafe(sot.Header.Text, hFont, hSize, hOutline, hShadow)
-        end
-        if sot.StageBlock and self.SkinStageBlock then
-            self:SkinStageBlock(sot.StageBlock)
-        end
+    if sot and sot.Header and sot.Header.Text and sot.Header.Text.SetFont then
+        ApplyTypographySafe(sot.Header.Text, hFont, hSize, hOutline, hShadow)
     end
 
-    local offsetX = (self.db and self.db.blockOffsetX) or 4
     local function formatLine(line)
         if line then
             if line.Dash and line.Dash.SetFont then
@@ -863,20 +611,9 @@ function ObjectivesMod:UpdateFonts()
     end
 
     for block in pairs(skinnedBlocks) do
-        if block.SetPoint then
-            local parent = (block.GetParent and block:GetParent())
-            if parent then
-                block:SetPoint("LEFT", parent, "LEFT", offsetX, 0)
-            else
-                block:SetPoint("LEFT", offsetX, 0)
-            end
-        end
         local titleFS = titleFSCache[block] or (self.GetBlockTitleFS and self:GetBlockTitleFS(block))
         if titleFS and titleFS.SetFont then
             ApplyTypographySafe(titleFS, tFont, tSize, tOutline, tShadow)
-            if self.ApplyQuestLevelToTitle then
-                self:ApplyQuestLevelToTitle(block)
-            end
         end
 
         if self.ForEachBlockLine then
@@ -899,140 +636,8 @@ function ObjectivesMod:UpdateFonts()
     end
 
     self:UpdateAllDividers()
-end
-
-function ObjectivesMod:IsAwakeningTheMachine()
-    if not _G.C_Scenario or not _G.C_Scenario.GetInfo then
-        return true
-    end
-    local name = _G.C_Scenario.GetInfo()
-    if name and not IsSecret(name) and type(name) == "string" and name:find("Awakening the Machine") then
-        return true
-    end
-    local sot = _G.ScenarioObjectiveTracker
-    local sb = sot and sot.StageBlock
-    local stageText = sb and sb.Name and sb.Name.GetText and sb.Name:GetText()
-    if stageText and not IsSecret(stageText) and type(stageText) == "string" and stageText:find("Awakening the Machine") then
-        return true
-    end
-    local headerText = sot and sot.Header and sot.Header.Text and sot.Header.Text.GetText and sot.Header.Text:GetText()
-    if headerText and not IsSecret(headerText) and type(headerText) == "string" and headerText:find("Awakening the Machine") then
-        return true
-    end
-    return false
-end
-
-function ObjectivesMod:SkinStageBlock(stageBlock)
-    if not stageBlock then return end
-    if not self:IsAwakeningTheMachine() then return end
-    local hasToast = (stageBlock.NormalBG and stageBlock.NormalBG.IsShown and stageBlock.NormalBG:IsShown() and (stageBlock.NormalBG:GetAlpha() or 1) > 0.1)
-        or (stageBlock.FinalBG and stageBlock.FinalBG.IsShown and stageBlock.FinalBG:IsShown() and (stageBlock.FinalBG:GetAlpha() or 1) > 0.1)
-    local hasWidget, hasFrameTexture = false, false
-    if self.GetStageBlockWidgetHeight then
-        local _, hw, _, hft = self:GetStageBlockWidgetHeight(stageBlock)
-        hasWidget = hw and true or false
-        hasFrameTexture = hft and true or false
-    end
-    if hasToast or hasFrameTexture then
-        return
-    end
-
-    local sFont = self:GetFontPath("scenarioStageFont") or self:GetFontPath("headerFont")
-    local sSize = self.db.scenarioStageFontSize or self.db.headerFontSize or 16
-    local sOutline = self:GetFontOutline("scenarioStageFontOutline") or self:GetFontOutline("headerFontOutline")
-    local sShadow = self:GetFontShadow("scenarioStageFontShadow")
-    local tc = self.db.titleColor or self.defaultSettings.titleColor
-    if stageBlock.Stage and stageBlock.Stage.SetFont then
-        ApplyTypographySafe(stageBlock.Stage, sFont, sSize, sOutline, sShadow)
-        stageBlock.Stage:SetTextColor(tc.r or 0.94, tc.g or 0.96, tc.b or 1.0, 1.0)
-        if not hasToast and stageBlock.Stage.ClearAllPoints and stageBlock.Stage.SetPoint then
-            stageBlock.Stage:ClearAllPoints()
-            stageBlock.Stage:SetPoint("TOPLEFT", stageBlock, "TOPLEFT", 0, 0)
-        end
-    end
-    if stageBlock.Name and stageBlock.Name.SetFont then
-        ApplyTypographySafe(stageBlock.Name, sFont, sSize, sOutline, sShadow)
-        stageBlock.Name:SetTextColor(tc.r or 0.94, tc.g or 0.96, tc.b or 1.0, 1.0)
-    end
-
-    if not hasWidget and self.GetStageBlockWidgetHeight then
-        local _, hw = self:GetStageBlockWidgetHeight(stageBlock)
-        hasWidget = hw and true or false
-    end
-    if hasWidget then
-        if stageBlock.NormalBG and stageBlock.NormalBG.SetAlpha then stageBlock.NormalBG:SetAlpha(0) end
-        if stageBlock.FinalBG and stageBlock.FinalBG.SetAlpha then stageBlock.FinalBG:SetAlpha(0) end
-        if stageBlock.GlowTexture and stageBlock.GlowTexture.SetAlpha then stageBlock.GlowTexture:SetAlpha(0) end
-        if stageBlock.ThemeOverlay and stageBlock.ThemeOverlay.SetAlpha then stageBlock.ThemeOverlay:SetAlpha(0) end
-    else
-        if stageBlock.NormalBG and stageBlock.NormalBG.SetAlpha then stageBlock.NormalBG:SetAlpha(1) end
-        if stageBlock.FinalBG and stageBlock.FinalBG.SetAlpha then stageBlock.FinalBG:SetAlpha(1) end
-        if stageBlock.ThemeOverlay and stageBlock.ThemeOverlay.SetAlpha then stageBlock.ThemeOverlay:SetAlpha(1) end
-    end
-end
-
-function ObjectivesMod:SkinScenarioLine(line)
-    if not line or line.progressBar then return end
-    if not self:IsAwakeningTheMachine() then return end
-    if line.Dash then
-        if line.Dash.SetText then line.Dash:SetText("") end
-        if line.Dash.SetAlpha then line.Dash:SetAlpha(0) end
-        if line.Dash.Hide then line.Dash:Hide() end
-    end
-    if line.Icon then
-        if line.Icon.SetAlpha then line.Icon:SetAlpha(0) end
-        if line.Icon.Hide then line.Icon:Hide() end
-    end
-    if line.CheckGlow then
-        if line.CheckGlow.SetAlpha then line.CheckGlow:SetAlpha(0) end
-        if line.CheckGlow.Hide then line.CheckGlow:Hide() end
-    end
-    if line.Check then
-        if line.Check.SetAlpha then line.Check:SetAlpha(0) end
-        if line.Check.Hide then line.Check:Hide() end
-    end
-
-    if line.Text then
-        if line.Text.ClearAllPoints and line.Text.SetPoint then
-            line.Text:ClearAllPoints()
-            line.Text:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-            line.Text:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 0)
-        end
-
-        local font = self:GetFontPath("objectiveFont")
-        local objSize = self.db.objectiveFontSize or 14
-        local outline = self:GetFontOutline("objectiveFontOutline")
-        local oc = self.db.objectiveColor or self.defaultSettings.objectiveColor
-        local useShadow = self:GetFontShadow("objectiveFontShadow")
-
-        if line.Text.SetFont then
-            ApplyTypographySafe(line.Text, font, objSize, outline, useShadow)
-        end
-
-        local txt = line.Text.GetText and line.Text:GetText()
-        local isComp = false
-        if line.state and _G.ObjectiveTrackerAnimLineState and line.state == _G.ObjectiveTrackerAnimLineState.Completing then
-            isComp = true
-        elseif line.color and _G.OBJECTIVE_TRACKER_COLOR and line.color == _G.OBJECTIVE_TRACKER_COLOR["Complete"] then
-            isComp = true
-        elseif line.Icon and line.Icon.GetAtlas and line.Icon:GetAtlas() == "ui-questtracker-tracker-check" then
-            isComp = true
-        elseif txt and not IsSecret(txt) and type(txt) == "string" and (txt:find("^1/1") or (txt:find("^(%d+)/(%d+)") and not txt:find("^0/"))) then
-            local cur, total = txt:match("^(%d+)/(%d+)")
-            if cur and total and tonumber(cur) >= tonumber(total) and tonumber(total) > 0 then
-                isComp = true
-            end
-        end
-
-        if line.Text.SetTextColor then
-            if isComp then
-                local cc = (self.db and self.db.completedColor) or (self.defaultSettings and self.defaultSettings.completedColor) or { r = 0.20, g = 0.90, b = 0.60, a = 1.0 }
-                line.Text:SetTextColor(cc.r or 0.20, cc.g or 0.90, cc.b or 0.60, cc.a or 1.0)
-            else
-                line.Text:SetTextColor(oc.r or 0.93, oc.g or 0.95, oc.b or 0.98, oc.a or 1.0)
-            end
-        end
-
+    if self.RenderCustomQuestTracker then
+        self:RenderCustomQuestTracker()
     end
 end
 

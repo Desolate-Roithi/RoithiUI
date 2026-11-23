@@ -20,6 +20,124 @@ local BAR_DISPLAY_NAMES = {
     zoneAction = "Zone Ability Button",
 }
 
+local function OpenActionbarsSettings()
+    if RoithiUI and RoithiUI.OpenSettings then
+        RoithiUI:OpenSettings("actionbars")
+    elseif LibStub("AceConfigDialog-3.0") then
+        LibStub("AceConfigDialog-3.0"):SelectGroup("RoithiUI", "actionbars_group", "actionbars")
+        LibStub("AceConfigDialog-3.0"):Open("RoithiUI")
+    end
+end
+
+function AB:SetupVehicleLeaveLEM()
+    if InCombatLockdown and InCombatLockdown() then return end
+    if not LEM then return end
+    local vContainer = self.vehicleLeaveContainer
+    if not vContainer or vContainer.lemRegistered then return end
+
+    vContainer.lemRegistered = true
+    vContainer.editModeName = L["Leave Vehicle Button"] or "Leave Vehicle Button"
+    local defaults = { point = "BOTTOM", x = 238, y = 30 }
+
+    LEM:AddFrame(vContainer, function(f, _, point, x, y)
+        if InCombatLockdown and InCombatLockdown() then return end
+        self.db.vehicleLeave = self.db.vehicleLeave or {}
+        self.db.vehicleLeave.point = point
+        self.db.vehicleLeave.x = x
+        self.db.vehicleLeave.y = y
+        if self.AnchorVehicleLeaveButton then
+            self:AnchorVehicleLeaveButton()
+        elseif f and f.ClearAllPoints and f.SetPoint then
+            f:ClearAllPoints()
+            f:SetPoint(point, UIParent, point, x, y)
+        end
+    end, defaults)
+
+    if LEM.AddFrameSettings then
+        local settings = {
+            {
+                name = L["X Position"] or "X Position",
+                kind = LEM.SettingType.Slider,
+                minValue = -2500,
+                maxValue = 2500,
+                valueStep = 1,
+                formatter = function(v) return string.format("%.0f", v) end,
+                get = function() return self.db.vehicleLeave and self.db.vehicleLeave.x or defaults.x end,
+                set = function(_, val)
+                    self.db.vehicleLeave = self.db.vehicleLeave or {}
+                    self.db.vehicleLeave.point = self.db.vehicleLeave.point or defaults.point
+                    self.db.vehicleLeave.x = val
+                    if self.db.vehicleLeave.y == nil then
+                        self.db.vehicleLeave.y = defaults.y
+                    end
+                    if self.AnchorVehicleLeaveButton then
+                        self:AnchorVehicleLeaveButton()
+                    end
+                end,
+            },
+            {
+                name = L["Y Position"] or "Y Position",
+                kind = LEM.SettingType.Slider,
+                minValue = -1500,
+                maxValue = 1500,
+                valueStep = 1,
+                formatter = function(v) return string.format("%.0f", v) end,
+                get = function() return self.db.vehicleLeave and self.db.vehicleLeave.y or defaults.y end,
+                set = function(_, val)
+                    self.db.vehicleLeave = self.db.vehicleLeave or {}
+                    self.db.vehicleLeave.point = self.db.vehicleLeave.point or defaults.point
+                    if self.db.vehicleLeave.x == nil then
+                        self.db.vehicleLeave.x = defaults.x
+                    end
+                    self.db.vehicleLeave.y = val
+                    if self.AnchorVehicleLeaveButton then
+                        self:AnchorVehicleLeaveButton()
+                    end
+                end,
+            },
+            {
+                name = L["Button Size"] or "Button Size",
+                kind = LEM.SettingType.Slider,
+                minValue = 20,
+                maxValue = 60,
+                valueStep = 1,
+                formatter = function(v) return string.format("%.0f", v) end,
+                get = function() return self.db.vehicleLeave and self.db.vehicleLeave.buttonSize or 32 end,
+                set = function(_, val)
+                    self.db.vehicleLeave = self.db.vehicleLeave or {}
+                    self.db.vehicleLeave.buttonSize = val
+                    if self.AnchorVehicleLeaveButton then
+                        self:AnchorVehicleLeaveButton()
+                    end
+                end,
+            },
+        }
+        LEM:AddFrameSettings(vContainer, settings)
+    end
+
+    if LEM.AddFrameSettingsButtons then
+        LEM:AddFrameSettingsButtons(vContainer, {
+            {
+                text = L["Reset to Action Bar 1"] or "Reset to Action Bar 1",
+                click = function()
+                    if InCombatLockdown and InCombatLockdown() then return end
+                    self.db.vehicleLeave = self.db.vehicleLeave or {}
+                    self.db.vehicleLeave.point = nil
+                    self.db.vehicleLeave.x = nil
+                    self.db.vehicleLeave.y = nil
+                    if self.AnchorVehicleLeaveButton then
+                        self:AnchorVehicleLeaveButton()
+                    end
+                end,
+            },
+            {
+                text = L["Open Full Settings"] or "Open Full Settings",
+                click = OpenActionbarsSettings,
+            },
+        })
+    end
+end
+
 function AB:SetupLEM()
     if InCombatLockdown and InCombatLockdown() then return end
     if not LEM then return end
@@ -176,19 +294,14 @@ function AB:SetupLEM()
             LEM:AddFrameSettingsButtons(container, {
                 {
                     text = L["Open Full Settings"] or "Open Full Settings",
-                    click = function()
-                        if RoithiUI and RoithiUI.OpenSettings then
-                            RoithiUI:OpenSettings("actionbars")
-                        elseif LibStub("AceConfigDialog-3.0") then
-                            LibStub("AceConfigDialog-3.0"):SelectGroup("RoithiUI", "actionbars_group", "actionbars")
-                            LibStub("AceConfigDialog-3.0"):Open("RoithiUI")
-                        end
-                    end,
+                    click = OpenActionbarsSettings,
                 },
             })
         end
         end
     end
+
+    self:SetupVehicleLeaveLEM()
 
     if LEM.RegisterCallback and not self.lemCallbackRegistered then
         LEM:RegisterCallback("enter", function()
@@ -218,6 +331,12 @@ function AB:TeardownLEM()
         local sel = LEM.frameSelections[container]
         if sel and sel.Hide then
             sel:Hide()
+        end
+    end
+    if self.vehicleLeaveContainer then
+        local vSel = LEM.frameSelections[self.vehicleLeaveContainer]
+        if vSel and vSel.Hide then
+            vSel:Hide()
         end
     end
 end

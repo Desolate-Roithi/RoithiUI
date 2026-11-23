@@ -319,21 +319,61 @@ function AB:GetBarButtons(barKey)
     return buttons
 end
 
+local function ApplySelectionInteractivity(container, enable)
+    if not container or not LEM or not LEM.frameSelections then return end
+    local sel = LEM.frameSelections[container]
+    if not sel then return end
+    if sel.SetFrameLevel then
+        sel:SetFrameLevel(container:GetFrameLevel() + (enable and 0 or 100))
+    end
+    if sel.EnableMouse then
+        sel:EnableMouse(not enable)
+    end
+end
+
+local function OnBlizzardSelectionShow(sel)
+    if (AB.IsEnabled and not AB:IsEnabled()) or (AB.db and AB.db.enabled == false) then return end
+    local vSel = _G.MainMenuBarVehicleLeaveButton and _G.MainMenuBarVehicleLeaveButton.Selection
+    if AB.vehicleLeaveRestored and sel == vSel then return end
+    if not (_G.InCombatLockdown and _G.InCombatLockdown()) and sel.Hide then
+        sel:Hide()
+    end
+end
+
+local function SuppressFrameSelection(frame)
+    if not frame or not frame.Selection then return end
+    local st = GetFrameState(frame)
+    if not st.selectionHooked and hooksecurefunc then
+        st.selectionHooked = true
+        hooksecurefunc(frame.Selection, "Show", OnBlizzardSelectionShow)
+    end
+    if not (_G.InCombatLockdown and _G.InCombatLockdown()) and frame.Selection.Hide and frame.Selection:IsShown() then
+        frame.Selection:Hide()
+    elseif not (_G.InCombatLockdown and _G.InCombatLockdown()) and frame.Selection.Hide then
+        frame.Selection:Hide()
+    end
+    if frame.Selection.EnableMouse then
+        frame.Selection:EnableMouse(false)
+    end
+end
+
+function AB:IsInEditMode()
+    if LEM and LEM.IsInEditMode and LEM:IsInEditMode() then
+        return true
+    end
+    if _G.EditModeManagerFrame and _G.EditModeManagerFrame.IsShown and _G.EditModeManagerFrame:IsShown() then
+        return true
+    end
+    return false
+end
+
 function AB:SetButtonsMouseInteractivity(enable)
-    if not self.bars then return end
-    for _, container in pairs(self.bars) do
-        if container and LEM and LEM.frameSelections and LEM.frameSelections[container] then
-            local sel = LEM.frameSelections[container]
-            if sel then
-                if sel.SetFrameLevel then
-                    sel:SetFrameLevel(container:GetFrameLevel() + (enable and 0 or 100))
-                end
-                if sel.EnableMouse then
-                    sel:EnableMouse(not enable)
-                end
-            end
+    if self.bars then
+        for _, container in pairs(self.bars) do
+            ApplySelectionInteractivity(container, enable)
         end
     end
+    ApplySelectionInteractivity(self.vehicleLeaveContainer, enable)
 end
 
 function AB:IsBarMouseOver(barKey)
@@ -496,6 +536,7 @@ function AB:OnEditModeEnter()
         self:UpdateAllEmptyButtons()
         self:LayoutBar("extraAction")
         self:LayoutBar("zoneAction")
+        self:UpdateVehicleLeaveButton()
     end
 end
 
@@ -529,6 +570,7 @@ function AB:OnEditModeExit()
         end
         self:LayoutBar("extraAction")
         self:LayoutBar("zoneAction")
+        self:UpdateVehicleLeaveButton()
     end
     if _G.C_Timer and _G.C_Timer.After then
         _G.C_Timer.After(0.05, function()
@@ -554,6 +596,7 @@ function AB:OnEditModeExit()
                 end
                 self:LayoutBar("extraAction")
                 self:LayoutBar("zoneAction")
+                self:UpdateVehicleLeaveButton()
             end
         end)
     end
@@ -907,6 +950,245 @@ function AB:SetupBars()
         end
         self.overlayHooksRegistered = true
     end
+
+    self:SetupVehicleLeaveButton()
+end
+
+function AB:EnsureVehicleLeaveContainer()
+    local vContainer = self.vehicleLeaveContainer
+    if not vContainer then
+        vContainer = CreateFrame("Frame", "RoithiVehicleLeaveBar", UIParent)
+        if vContainer.SetFrameStrata then vContainer:SetFrameStrata("MEDIUM") end
+        if vContainer.SetFrameLevel then vContainer:SetFrameLevel(115) end
+        if vContainer.SetClampedToScreen then vContainer:SetClampedToScreen(true) end
+        if vContainer.SetMovable then vContainer:SetMovable(true) end
+        if vContainer.EnableMouse then vContainer:EnableMouse(false) end
+        self.vehicleLeaveContainer = vContainer
+    end
+    local vdb = self.db and self.db.vehicleLeave
+    local btnSize = (vdb and vdb.buttonSize) or 32
+    if vContainer.SetSize then
+        vContainer:SetSize(btnSize, btnSize)
+    end
+    return vContainer
+end
+
+function AB:AnchorVehicleLeaveButton(btn)
+    btn = btn or _G.MainMenuBarVehicleLeaveButton
+    if not btn or self.vehicleLeaveRestored then return end
+    if _G.InCombatLockdown and _G.InCombatLockdown() then
+        self.queuedVehicleLeaveUpdate = true
+        return
+    end
+    if self.anchoringVehicleLeave then return end
+
+    local vdb = self.db and self.db.vehicleLeave
+    local hasCustomPos = vdb and vdb.point ~= nil
+    local inEditMode = self:IsInEditMode()
+
+    local btnSize = (vdb and vdb.buttonSize) or 32
+    local vContainer = self:EnsureVehicleLeaveContainer()
+    if btn.SetSize then
+        btn:SetSize(btnSize, btnSize)
+    end
+
+    self.anchoringVehicleLeave = true
+    if hasCustomPos then
+        if vContainer.ClearAllPoints and vContainer.SetPoint then
+            vContainer:ClearAllPoints()
+            vContainer:SetPoint(vdb.point, UIParent, vdb.point, vdb.x or 0, vdb.y or 0)
+        end
+        if btn.ClearAllPoints and btn.SetPoint then
+            btn:ClearAllPoints()
+            btn:SetPoint("CENTER", vContainer, "CENTER", 0, 0)
+        end
+    else
+        local bar1 = self.bars and self.bars.bar1
+        if bar1 then
+            if vContainer.ClearAllPoints and vContainer.SetPoint then
+                vContainer:ClearAllPoints()
+                vContainer:SetPoint("LEFT", bar1, "RIGHT", 6, 0)
+            end
+            if btn.ClearAllPoints and btn.SetPoint then
+                btn:ClearAllPoints()
+                if inEditMode then
+                    btn:SetPoint("CENTER", vContainer, "CENTER", 0, 0)
+                else
+                    btn:SetPoint("LEFT", bar1, "RIGHT", 6, 0)
+                end
+            end
+        end
+    end
+    self.anchoringVehicleLeave = nil
+end
+
+function AB:UpdateVehicleLeaveButton()
+    local btn = _G.MainMenuBarVehicleLeaveButton
+    if not btn or self.updatingVehicleLeaveButton or self.vehicleLeaveRestored then return end
+    if self.IsEnabled and not self:IsEnabled() then return end
+
+    local onTaxi = (_G.UnitOnTaxi and _G.UnitOnTaxi("player") == true) or false
+    if not onTaxi then
+        self.taxiLandingRequested = nil
+    end
+    local canExit = (_G.CanExitVehicle and _G.CanExitVehicle() == true) or false
+    local inEditMode = self:IsInEditMode()
+    local shouldShow = inEditMode or (btn.isInEditMode == true) or canExit or onTaxi
+
+    if _G.InCombatLockdown and _G.InCombatLockdown() then
+        self.queuedVehicleLeaveUpdate = true
+        if btn.SetAlpha and btn.IsShown and btn:IsShown() then
+            btn:SetAlpha(shouldShow and 1 or 0)
+        end
+        return
+    end
+
+    self.updatingVehicleLeaveButton = true
+    local vContainer = self:EnsureVehicleLeaveContainer()
+    if vContainer.SetShown then
+        vContainer:SetShown(shouldShow)
+    elseif shouldShow and vContainer.Show then
+        vContainer:Show()
+    elseif not shouldShow and vContainer.Hide then
+        vContainer:Hide()
+    end
+
+    if btn.GetParent and btn:GetParent() ~= _G.UIParent and btn.SetParent then
+        btn:SetParent(_G.UIParent)
+    end
+    if btn.SetAlpha then
+        btn:SetAlpha(1)
+    end
+    local curShown = btn.IsShown and btn:IsShown()
+    if curShown ~= shouldShow then
+        if btn.SetShown then
+            btn:SetShown(shouldShow)
+        elseif shouldShow and btn.Show then
+            btn:Show()
+        elseif not shouldShow and btn.Hide then
+            btn:Hide()
+        end
+    end
+    if shouldShow then
+        if not self.taxiLandingRequested then
+            if btn.Enable then btn:Enable() end
+            if btn.SetHighlightTexture then
+                btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+            end
+            if btn.UnlockHighlight then btn:UnlockHighlight() end
+        end
+        self:AnchorVehicleLeaveButton(btn)
+    end
+    self.updatingVehicleLeaveButton = nil
+end
+
+function AB:SetupVehicleLeaveButton()
+    local btn = _G.MainMenuBarVehicleLeaveButton
+    if not btn then return end
+    self.vehicleLeaveRestored = nil
+    if _G.InCombatLockdown and _G.InCombatLockdown() then
+        self.queuedVehicleLeaveUpdate = true
+        return
+    end
+
+    local st = GetFrameState(btn)
+    if not st.originalParent and btn.GetParent then
+        st.originalParent = btn:GetParent()
+    end
+    if st.originalFixedFrameLevel == nil and btn.HasFixedFrameLevel then
+        st.originalFixedFrameLevel = btn:HasFixedFrameLevel()
+    end
+    if st.originalFrameStrata == nil and btn.GetFrameStrata then
+        st.originalFrameStrata = btn:GetFrameStrata()
+    end
+    if st.originalFrameLevel == nil and btn.GetFrameLevel then
+        st.originalFrameLevel = btn:GetFrameLevel()
+    end
+    if st.originalWidth == nil and btn.GetSize then
+        local ok, w, h = ns.Utils.SafeCall(btn.GetSize, btn)
+        if ok and IsSecretSafeNumber(w) and IsSecretSafeNumber(h) then
+            st.originalWidth = w
+            st.originalHeight = h
+        end
+    end
+    if not st.originalPoints and btn.GetNumPoints and btn.GetPoint then
+        local numPts = btn:GetNumPoints()
+        if numPts and numPts > 0 then
+            st.originalPoints = {}
+            for i = 1, numPts do
+                local pt, relTo, relPt, x, y = btn:GetPoint(i)
+                st.originalPoints[i] = { point = pt, relTo = relTo, relPt = relPt, x = x, y = y }
+            end
+        end
+    end
+
+    self:EnsureVehicleLeaveContainer()
+    SuppressFrameSelection(btn)
+    if self.SetupVehicleLeaveLEM then
+        self:SetupVehicleLeaveLEM()
+    end
+
+    if btn.SetParent and btn:GetParent() ~= _G.UIParent then
+        btn:SetParent(_G.UIParent)
+    end
+    if btn.SetFixedFrameLevel then
+        btn:SetFixedFrameLevel(false)
+    end
+    if btn.SetFrameStrata then
+        btn:SetFrameStrata("MEDIUM")
+    end
+    if btn.SetFrameLevel then
+        btn:SetFrameLevel(125)
+    end
+    if btn.SetAlpha then
+        btn:SetAlpha(1)
+    end
+    if btn.EnableMouse then
+        btn:EnableMouse(true)
+    end
+
+    self:AnchorVehicleLeaveButton(btn)
+
+    if not st.vehicleLeaveHooked then
+        st.vehicleLeaveHooked = true
+        if btn.HookScript then
+            btn:HookScript("OnClick", function()
+                if not self.vehicleLeaveRestored and (not self.IsEnabled or self:IsEnabled()) and _G.UnitOnTaxi and _G.UnitOnTaxi("player") then
+                    self.taxiLandingRequested = true
+                end
+            end)
+            btn:HookScript("OnShow", function(b)
+                if not self.vehicleLeaveRestored and (not self.IsEnabled or self:IsEnabled()) then
+                    self:AnchorVehicleLeaveButton(b)
+                end
+            end)
+        end
+        if hooksecurefunc then
+            if _G.EditModeManagerFrame and _G.EditModeManagerFrame.UpdateBottomActionBarPositions then
+                hooksecurefunc(_G.EditModeManagerFrame, "UpdateBottomActionBarPositions", function()
+                    if not self.vehicleLeaveRestored and (not self.IsEnabled or self:IsEnabled()) and not self.anchoringVehicleLeave then
+                        self:AnchorVehicleLeaveButton(btn)
+                    end
+                end)
+            end
+            if btn.UpdateShownState then
+                hooksecurefunc(btn, "UpdateShownState", function()
+                    if not self.vehicleLeaveRestored and (not self.IsEnabled or self:IsEnabled()) and not self.updatingVehicleLeaveButton then
+                        self:UpdateVehicleLeaveButton()
+                    end
+                end)
+            end
+            if btn.Update then
+                hooksecurefunc(btn, "Update", function()
+                    if not self.vehicleLeaveRestored and (not self.IsEnabled or self:IsEnabled()) and not self.updatingVehicleLeaveButton then
+                        self:UpdateVehicleLeaveButton()
+                    end
+                end)
+            end
+        end
+    end
+
+    self:UpdateVehicleLeaveButton()
 end
 
 function AB:UpdateButtonRange(btn)
@@ -1896,6 +2178,9 @@ function AB:LayoutBarInternal(barKey)
 
     self:UpdateBarMouseover(barKey)
     self:UpdateEmptyButtons(barKey)
+    if barKey == "bar1" and self.SetupVehicleLeaveButton then
+        self:SetupVehicleLeaveButton()
+    end
 end
 
 function AB:LayoutAllBars()
@@ -1906,6 +2191,7 @@ end
 
 function AB:RestoreBlizzardBars()
     if InCombatLockdown and InCombatLockdown() then return end
+    self.vehicleLeaveRestored = true
     for barKey, container in pairs(self.bars) do
         if container.Hide then container:Hide() end
         local buttons = self:GetBarButtons(barKey)
@@ -1967,6 +2253,51 @@ function AB:RestoreBlizzardBars()
     if _G.MainMenuBarArtFrame and _G.MainMenuBarArtFrame.Show then
         _G.MainMenuBarArtFrame:Show()
     end
+
+    local vBtn = _G.MainMenuBarVehicleLeaveButton
+    if self.vehicleLeaveContainer and self.vehicleLeaveContainer.Hide then
+        self.vehicleLeaveContainer:Hide()
+    end
+    if vBtn then
+        local vSt = frameState[vBtn]
+        if vSt and vSt.originalParent and vBtn.SetParent then
+            vBtn:SetParent(vSt.originalParent)
+        end
+        if vSt and vSt.originalFixedFrameLevel ~= nil and vBtn.SetFixedFrameLevel then
+            vBtn:SetFixedFrameLevel(vSt.originalFixedFrameLevel)
+        end
+        if vSt and vSt.originalFrameStrata ~= nil and vBtn.SetFrameStrata then
+            vBtn:SetFrameStrata(vSt.originalFrameStrata)
+        end
+        if vSt and vSt.originalFrameLevel ~= nil and vBtn.SetFrameLevel then
+            vBtn:SetFrameLevel(vSt.originalFrameLevel)
+        end
+        if vSt and vSt.originalWidth and vSt.originalHeight and vBtn.SetSize then
+            vBtn:SetSize(vSt.originalWidth, vSt.originalHeight)
+        end
+        if vBtn.Selection then
+            if vBtn.Selection.EnableMouse then vBtn.Selection:EnableMouse(true) end
+            if _G.EditModeManagerFrame and _G.EditModeManagerFrame.IsShown and _G.EditModeManagerFrame:IsShown() then
+                if vBtn.Selection.Show then vBtn.Selection:Show() end
+            elseif vBtn.Selection.Hide then
+                vBtn.Selection:Hide()
+            end
+        end
+        if vSt and vSt.originalPoints and #vSt.originalPoints > 0 then
+            if vBtn.ClearAllPoints then vBtn:ClearAllPoints() end
+            for _, pt in ipairs(vSt.originalPoints) do
+                if vBtn.SetPoint then
+                    vBtn:SetPoint(pt.point, pt.relTo, pt.relPt, pt.x, pt.y)
+                end
+            end
+        end
+        if _G.EditModeManagerFrame and _G.EditModeManagerFrame.UpdateActionBarLayout then
+            ns.Utils.SafeCall(_G.EditModeManagerFrame.UpdateActionBarLayout, _G.EditModeManagerFrame, vBtn)
+        end
+        if vBtn.UpdateShownState then
+            ns.Utils.SafeCall(vBtn.UpdateShownState, vBtn)
+        end
+    end
 end
 
 AB.UpdateBarLayout = AB.LayoutBar
@@ -1977,26 +2308,10 @@ function AB:SuppressBlizzardBarSelections(forceResuppress)
     self.blizzardSelectionsSuppressed = true
     for _, bFrames in pairs(BLIZZARD_BAR_FRAMES) do
         for _, fname in ipairs(bFrames) do
-            local bf = _G[fname]
-            if bf then
-                if bf.Selection then
-                    if not GetFrameState(bf).selectionHooked and hooksecurefunc then
-                        GetFrameState(bf).selectionHooked = true
-                        hooksecurefunc(bf.Selection, "Show", function(sel)
-                            if (AB.IsEnabled and not AB:IsEnabled()) or (AB.db and AB.db.enabled == false) then return end
-                            if not (_G.InCombatLockdown and _G.InCombatLockdown()) and sel.Hide then
-                                sel:Hide()
-                            end
-                        end)
-                    end
-                    if not (_G.InCombatLockdown and _G.InCombatLockdown()) and bf.Selection.Hide then
-                        bf.Selection:Hide()
-                    end
-                    if bf.Selection.EnableMouse then bf.Selection:EnableMouse(false) end
-                end
-            end
+            SuppressFrameSelection(_G[fname])
         end
     end
+    SuppressFrameSelection(_G.MainMenuBarVehicleLeaveButton)
 end
 
 local isResettingActionBarPage = false

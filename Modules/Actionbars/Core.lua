@@ -138,6 +138,11 @@ function AB:OnEnable()
     self:RegisterEvent("UPDATE_BONUS_ACTIONBAR", "OnActionBarStateUpdate")
     self:RegisterEvent("UPDATE_VEHICLE_ACTIONBAR", "OnActionBarStateUpdate")
     self:RegisterEvent("UPDATE_OVERRIDE_ACTIONBAR", "OnActionBarStateUpdate")
+    self:RegisterEvent("UNIT_ENTERED_VEHICLE", "OnVehicleStateUpdate")
+    self:RegisterEvent("UNIT_EXITED_VEHICLE", "OnVehicleStateUpdate")
+    self:RegisterEvent("VEHICLE_UPDATE", "OnVehicleStateUpdate")
+    self:RegisterEvent("PLAYER_CONTROL_LOST", "OnVehicleStateUpdate")
+    self:RegisterEvent("PLAYER_CONTROL_GAINED", "OnVehicleStateUpdate")
     self:RegisterEvent("UPDATE_EXTRA_ACTIONBAR", "OnExtraActionBarUpdate")
     self:RegisterEvent("SPELLS_CHANGED", "OnZoneAbilityUpdate")
     self:RegisterEvent("ZONE_CHANGED", "OnZoneAbilityUpdate")
@@ -196,6 +201,12 @@ function AB:PLAYER_REGEN_ENABLED()
     if self.queuedRefresh then
         self.queuedRefresh = nil
         self:StyleAllBars()
+    end
+    if self.queuedVehicleLeaveUpdate then
+        self.queuedVehicleLeaveUpdate = nil
+        if self.UpdateVehicleLeaveButton then
+            self:UpdateVehicleLeaveButton()
+        end
     end
     self:OnFaderEvent()
 end
@@ -305,6 +316,16 @@ function AB:OnActionBarStateUpdate()
     if self.UpdateAllButtonsRange then
         self:UpdateAllButtonsRange()
     end
+    if self.UpdateVehicleLeaveButton then
+        self:UpdateVehicleLeaveButton()
+    end
+end
+
+function AB:OnVehicleStateUpdate(_, unit)
+    if unit and unit ~= "player" then return end
+    if self.UpdateVehicleLeaveButton then
+        self:UpdateVehicleLeaveButton()
+    end
 end
 
 function AB:OnExtraActionBarUpdate()
@@ -338,27 +359,36 @@ function AB:OnEnteringWorld()
         self:LayoutBar("extraAction")
         self:LayoutBar("zoneAction")
     end
+    if self.UpdateVehicleLeaveButton then
+        self:UpdateVehicleLeaveButton()
+    end
     if _G.C_Timer and _G.C_Timer.After then
         _G.C_Timer.After(0.1, function()
+            if self.IsEnabled and not self:IsEnabled() then return end
             if self.UpdateAllEmptyButtons then self:UpdateAllEmptyButtons() end
             if self.LayoutBar then
                 self:LayoutBar("extraAction")
                 self:LayoutBar("zoneAction")
             end
+            if self.UpdateVehicleLeaveButton then self:UpdateVehicleLeaveButton() end
         end)
         _G.C_Timer.After(0.5, function()
+            if self.IsEnabled and not self:IsEnabled() then return end
             if self.UpdateAllEmptyButtons then self:UpdateAllEmptyButtons() end
             if self.LayoutBar then
                 self:LayoutBar("extraAction")
                 self:LayoutBar("zoneAction")
             end
+            if self.UpdateVehicleLeaveButton then self:UpdateVehicleLeaveButton() end
         end)
         _G.C_Timer.After(1.0, function()
+            if self.IsEnabled and not self:IsEnabled() then return end
             if self.UpdateAllEmptyButtons then self:UpdateAllEmptyButtons() end
             if self.LayoutBar then
                 self:LayoutBar("extraAction")
                 self:LayoutBar("zoneAction")
             end
+            if self.UpdateVehicleLeaveButton then self:UpdateVehicleLeaveButton() end
         end)
     end
 end

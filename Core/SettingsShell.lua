@@ -694,9 +694,9 @@ local function SkinLsmDropdownWidget(widget, Theme)
         hookedClicks[frame.dropButton] = true
         frame.dropButton:HookScript("OnClick", function()
             if IsOwnedByRoithiShell(frame) and widget.dropdown then
-                Theme.ApplyBackdrop(widget.dropdown, Theme.Colors.ObsidianSurface, Theme.Colors.SlateBorder)
+                SaveAndApplyBackdrop(widget, widget.dropdown, Theme.Colors.ObsidianSurface, Theme.Colors.SlateBorder)
                 if widget.dropdown.slider then
-                    Theme.ApplyBackdrop(widget.dropdown.slider, Theme.Colors.ObsidianMuted, Theme.Colors.SlateBorder)
+                    SaveAndApplyBackdrop(widget, widget.dropdown.slider, Theme.Colors.ObsidianMuted, Theme.Colors.SlateBorder)
                 end
             end
         end)

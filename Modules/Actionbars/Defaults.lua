@@ -181,6 +181,7 @@ local defaultSettings = {
         x = 0,
         y = 265,
     },
+    vehicleLeave = { alpha = 1, buttonSize = 32, enabled = true },
     zoneAction = { alpha = 1, buttonSize = 52, enabled = true, maxButtons = 1, point = "CENTER", x = 0, y = -160 },
 }
 

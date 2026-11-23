@@ -24,15 +24,10 @@ objState.barBackdrops = setmetatable({}, { __mode = "k" })
 objState.blockBaseTitles = setmetatable({}, { __mode = "k" })
 objState.blockQuestIDs = setmetatable({}, { __mode = "k" })
 objState.selectionHooked = setmetatable({}, { __mode = "k" })
-objState.overflowHiddenBlocks = setmetatable({}, { __mode = "k" })
-objState.overflowHiddenHeaders = setmetatable({}, { __mode = "k" })
-objState.staleHiddenBlocks = setmetatable({}, { __mode = "k" })
 objState.turnedInQuestIDs = objState.turnedInQuestIDs or {}
 objState.questZoneCache = objState.questZoneCache or {}
 local barBackdrops = objState.barBackdrops
 local selectionHooked = objState.selectionHooked
-local overflowHiddenBlocks = objState.overflowHiddenBlocks
-local staleHiddenBlocks = objState.staleHiddenBlocks
 local turnedInQuestIDs = objState.turnedInQuestIDs
 
 local function IsSecret(v)
@@ -40,7 +35,7 @@ local function IsSecret(v)
 end
 
 -- Suppress Blizzard's XML OnSizeChanged script (ObjectiveTrackerContainerMixin:OnSizeChanged -> MarkDirty)
--- so RoithiUI's width/height sizing never taints otf.dirty or schedules dirtyCallback against forbidden FramePositionDelegate.
+-- so RoithiUI's width syncing never taints otf.dirty or schedules dirtyCallback against forbidden FramePositionDelegate.
 local function SuppressObjectiveTrackerOnSizeChanged(otf)
     if not otf then return end
     local curScript = otf.GetScript and otf:GetScript("OnSizeChanged")
@@ -75,128 +70,6 @@ local function SyncObjectiveTrackerWidth(otf, anchor, targetWidth)
     if anchor and anchor.SetWidth then
         anchor:SetWidth(targetWidth)
     end
-end
-
--- Exclude cached/turn-in/removing blocks so Blizzard animations can finish and clean up without creating gaps.
-local function IsBlockCachedOrTurnIn(block)
-    if not block then return true end
-    if block.cached then return true end
-    if block.activeAnim and (block.activeAnim == block.TurnInAnim or block.activeAnim == block.RemoveAnim) then
-        return true
-    end
-    if block.TurnInAnim and block.TurnInAnim.IsPlaying and block.TurnInAnim:IsPlaying() then
-        return true
-    end
-    if block.RemoveAnim and block.RemoveAnim.IsPlaying and block.RemoveAnim:IsPlaying() then
-        return true
-    end
-    return false
-end
-objState.IsBlockCachedOrTurnIn = IsBlockCachedOrTurnIn
-
-local function ResolveBlockQuestID(block)
-    if not block then return nil end
-    local qID = block.questID
-    if not qID or IsSecret(qID) or type(qID) ~= "number" or qID <= 0 then
-        local rawID = block.id
-        if rawID and not IsSecret(rawID) and type(rawID) == "number" and rawID > 0 then
-            qID = rawID
-        elseif ObjectivesMod.GetBlockQuestID then
-            qID = ObjectivesMod:GetBlockQuestID(block)
-        elseif objState.blockQuestIDs then
-            qID = objState.blockQuestIDs[block]
-        else
-            qID = nil
-        end
-    end
-    if qID and not IsSecret(qID) and type(qID) == "number" and qID > 0 then
-        return qID
-    end
-    return nil
-end
-
-local function IsStaleQuestBlock(block, tracker)
-    if not block or IsBlockCachedOrTurnIn(block) then return false end
-    if (block.popUpType ~= nil) or (type(block.id) == "string") or (block.template == "AutoQuestPopUpBlockTemplate") then
-        return false
-    end
-
-    local parentMod = tracker or block.parentModule
-    if parentMod and parentMod ~= _G.QuestObjectiveTracker and parentMod ~= _G.CampaignQuestObjectiveTracker then
-        return false
-    end
-
-    local qID = ResolveBlockQuestID(block)
-    if not qID then return false end
-
-    if turnedInQuestIDs[qID] then return true end
-    local cql = _G.C_QuestLog
-    if cql and cql.IsQuestFlaggedCompleted and cql.IsQuestFlaggedCompleted(qID) == true then
-        return true
-    end
-
-    if cql and cql.IsQuestTask and cql.IsQuestTask(qID) then return false end
-    local ctq = _G.C_TaskQuest
-    if ctq and ctq.IsActive and ctq.IsActive(qID) then return false end
-
-    local zoneCache = objState.questZoneCache
-    if zoneCache and zoneCache[qID] ~= nil then
-        return false
-    end
-
-    local numEntries = (cql and cql.GetNumQuestLogEntries and cql.GetNumQuestLogEntries())
-        or (_G.GetNumQuestLogEntries and _G.GetNumQuestLogEntries())
-        or 0
-    if numEntries > 0 or (zoneCache and next(zoneCache) ~= nil) then
-        if cql and cql.GetLogIndexForQuestID then
-            local idx = cql.GetLogIndexForQuestID(qID)
-            if idx == nil or idx == 0 then
-                if not cql.IsOnQuest or cql.IsOnQuest(qID) == false then
-                    return true
-                end
-            end
-        elseif cql and cql.IsOnQuest and cql.IsOnQuest(qID) == false then
-            return true
-        end
-    end
-
-    return false
-end
-objState.IsStaleQuestBlock = IsStaleQuestBlock
-
-local function SuppressStaleBlock(block)
-    if not block then return end
-    overflowHiddenBlocks[block] = nil
-    staleHiddenBlocks[block] = true
-    if block.SetAlpha then block:SetAlpha(0) end
-    if block.Hide then block:Hide() end
-    if block.ClearAllPoints then block:ClearAllPoints() end
-end
-objState.SuppressStaleBlock = SuppressStaleBlock
-
-local function RestoreStaleBlockIfActive(block)
-    if not block or not staleHiddenBlocks[block] then return end
-    staleHiddenBlocks[block] = nil
-    if block.Show and not (block.IsShown and block:IsShown()) then
-        block:Show()
-    end
-    if block.SetAlpha then block:SetAlpha(1) end
-end
-objState.RestoreStaleBlockIfActive = RestoreStaleBlockIfActive
-
-local function ProcessBlockIfLive(block)
-    if type(block) ~= "table" or block.used == false or IsBlockCachedOrTurnIn(block) then
-        return false
-    end
-    if IsStaleQuestBlock(block, block.parentModule) then
-        SuppressStaleBlock(block)
-        return false
-    end
-    RestoreStaleBlockIfActive(block)
-    if (block.IsShown and block:IsShown()) or overflowHiddenBlocks[block] then
-        return true
-    end
-    return false
 end
 
 local seenPool = {}
@@ -298,7 +171,7 @@ if _G.loadfile then
         end
     end
     local basePath = "Modules/Objectives/"
-    local subFiles = { "Defaults.lua", "Skinning.lua", "Quests.lua", "Scenario.lua" }
+    local subFiles = { "Defaults.lua", "Skinning.lua", "Quests.lua", "CustomTracker.lua", "Scenario.lua" }
     for _, f in ipairs(subFiles) do
         local chunk = _G.loadfile(basePath .. f)
         if chunk then
@@ -375,6 +248,12 @@ function ObjectivesMod:OnEnable()
     self:ApplyScaleAndHeight()
     self:ApplyPosition()
     self:HookAllTrackers()
+    if self.HookBlizzardContainerLayout then
+        self:HookBlizzardContainerLayout()
+    end
+    if self.SuppressBlizzardQuestTrackers then
+        self:SuppressBlizzardQuestTrackers()
+    end
     self:SkinAllExisting()
 
     self:RegisterEvent("PLAYER_REGEN_DISABLED", "UpdateTrackerVisibility")
@@ -384,6 +263,10 @@ function ObjectivesMod:OnEnable()
     self:RegisterEvent("ZONE_CHANGED_INDOORS", "OnZoneChanged")
     self:RegisterEvent("QUEST_LOG_UPDATE", "OnQuestLogUpdate")
     self:RegisterEvent("QUEST_WATCH_LIST_CHANGED", "OnQuestLogUpdate")
+    self:RegisterEvent("QUEST_REMOVED", "OnQuestLogUpdate")
+    if not _G.C_EventUtils or not _G.C_EventUtils.IsEventValid or _G.C_EventUtils.IsEventValid("QUEST_AUTOCOMPLETE") then
+        self:RegisterEvent("QUEST_AUTOCOMPLETE", "OnQuestLogUpdate")
+    end
     self:RegisterEvent("QUEST_TURNED_IN", "OnQuestTurnedIn")
     self:RegisterEvent("QUEST_ACCEPTED", "OnQuestAccepted")
     self:RegisterEvent("SUPER_TRACKING_CHANGED", "OnSuperTrackingChanged")
@@ -398,6 +281,23 @@ function ObjectivesMod:OnEnable()
     self:RegisterEvent("UPDATE_ALL_UI_WIDGETS", "OnScenarioUpdate")
     self:HookBelowMinimapWidget()
     self:UpdateTrackerVisibility()
+    if self.RenderCustomQuestTracker then
+        self:RenderCustomQuestTracker()
+    end
+end
+
+local function OnScenarioSyncTimer()
+    ObjectivesMod.scenarioTimerPending = nil
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return end
+    if not ObjectivesMod.settingPosition and ObjectivesMod.db and ObjectivesMod.db.enabled ~= false then
+        if ObjectivesMod.db.attachedToMinimap ~= false then
+            ns.Utils.SafeCall(ObjectivesMod.ApplyPosition, ObjectivesMod)
+            ns.Utils.SafeCall(ObjectivesMod.ApplyScaleAndHeight, ObjectivesMod)
+        end
+        if ObjectivesMod.SyncCustomTrackerLayout then
+            ns.Utils.SafeCall(ObjectivesMod.SyncCustomTrackerLayout, ObjectivesMod)
+        end
+    end
 end
 
 function ObjectivesMod:OnScenarioUpdate()
@@ -407,29 +307,22 @@ function ObjectivesMod:OnScenarioUpdate()
         self:AlignScenarioElements()
     end
 
-    if self.db and self.db.attachedToMinimap ~= false then
-        if self.scenarioTimerPending then return end
-        self.scenarioTimerPending = true
-        if _G.C_Timer and _G.C_Timer.After then
-            _G.C_Timer.After(0, function()
-                self.scenarioTimerPending = false
-                if _G.InCombatLockdown and _G.InCombatLockdown() then return end
-                if not self.settingPosition and self.db and self.db.enabled ~= false and self.db.attachedToMinimap ~= false then
-                    ns.Utils.SafeCall(self.ApplyPosition, self)
-                    ns.Utils.SafeCall(self.ApplyScaleAndHeight, self)
-                end
-            end)
-        elseif not (_G.InCombatLockdown and _G.InCombatLockdown()) then
-            self.scenarioTimerPending = false
-            ns.Utils.SafeCall(self.ApplyPosition, self)
-            ns.Utils.SafeCall(self.ApplyScaleAndHeight, self)
-        else
-            self.scenarioTimerPending = false
-        end
+    if self.scenarioTimerPending then return end
+    self.scenarioTimerPending = true
+    if _G.C_Timer and _G.C_Timer.After then
+        _G.C_Timer.After(0, OnScenarioSyncTimer)
+    else
+        OnScenarioSyncTimer()
     end
 end
 
 function ObjectivesMod:OnRegenEnabled()
+    if self.pendingBlizzardQuestRestore and self.RestoreBlizzardQuestTrackers then
+        self:RestoreBlizzardQuestTrackers()
+    elseif self.pendingBlizzardQuestSuppress and self.SuppressBlizzardQuestTrackers then
+        self.pendingBlizzardQuestSuppress = nil
+        self:SuppressBlizzardQuestTrackers()
+    end
     if self.db and self.db.enabled ~= false then
         self:ApplyPosition()
         self:ApplyScaleAndHeight()
@@ -442,38 +335,29 @@ function ObjectivesMod:OnRegenEnabled()
             _G.C_SuperTrack.SetSuperTrackedQuestID(qid)
         end
     end
-    if self.pendingItemButtonSkins then
-        for itemBtn, block in pairs(self.pendingItemButtonSkins) do
-            if self.SkinQuestItemButton then
-                self:SkinQuestItemButton(block, itemBtn)
-            end
-        end
-        if _G.wipe then
-            _G.wipe(self.pendingItemButtonSkins)
-        else
-            self.pendingItemButtonSkins = {}
-        end
+    if self.pendingCustomItemUpdate and self.SyncCustomQuestItemButtons then
+        self:SyncCustomQuestItemButtons()
     end
-    if (not self.IsEnabled or self:IsEnabled()) and self.RefreshTrackers then
+    if self.pendingCollapseQuestID then
+        self.pendingCollapseQuestID = nil
+        self.hoveredQuestID = nil
+    end
+    if self.db and self.db.enabled ~= false and (not self.IsEnabled or self:IsEnabled()) and self.RefreshTrackers then
         self:RefreshTrackers()
     end
 end
 
 function ObjectivesMod:OnSuperTrackingChanged()
-    for block in pairs(skinnedBlocks) do
-        if type(block) == "table" and block.used ~= false and (block.IsShown and block:IsShown()) then
-            if self.ApplyQuestLevelToTitle then
-                ns.Utils.SafeCall(self.ApplyQuestLevelToTitle, self, block)
-            end
-        end
+    if self.QueueQuestTrackerUpdate then
+        self:QueueQuestTrackerUpdate(true)
     end
 end
 
 local function SweepPostTurnIn()
     ObjectivesMod.turnInSweepPending = nil
     if ObjectivesMod.IsEnabled and not ObjectivesMod:IsEnabled() then return end
-    if ObjectivesMod.OnQuestLogUpdate then
-        ObjectivesMod:OnQuestLogUpdate()
+    if ObjectivesMod.QueueQuestTrackerUpdate then
+        ObjectivesMod:QueueQuestTrackerUpdate(true)
     end
 end
 
@@ -481,11 +365,17 @@ function ObjectivesMod:OnQuestAccepted(_, questID)
     if questID and not IsSecret(questID) and type(questID) == "number" and questID > 0 then
         turnedInQuestIDs[questID] = nil
     end
+    if self.QueueQuestTrackerUpdate then
+        self:QueueQuestTrackerUpdate()
+    end
 end
 
 function ObjectivesMod:OnQuestTurnedIn(_, questID)
     if questID and not IsSecret(questID) and type(questID) == "number" and questID > 0 then
         turnedInQuestIDs[questID] = true
+    end
+    if self.QueueQuestTrackerUpdate then
+        self:QueueQuestTrackerUpdate(true)
     end
     if not self.turnInSweepPending and _G.C_Timer and _G.C_Timer.After then
         self.turnInSweepPending = true
@@ -497,91 +387,23 @@ function ObjectivesMod:OnQuestLogUpdate()
     if self.UpdateQuestLogData then
         ns.Utils.SafeCall(self.UpdateQuestLogData, self)
     end
-    for block in pairs(skinnedBlocks) do
-        if ProcessBlockIfLive(block) then
-            if self.ApplyQuestLevelToTitle then
-                ns.Utils.SafeCall(self.ApplyQuestLevelToTitle, self, block)
-            end
-            if self.UpdateBlockHoverObjectives then
-                local isHovered = (self.IsMouseOverBlock and self:IsMouseOverBlock(block)) or (block.IsMouseOver and block:IsMouseOver())
-                ns.Utils.SafeCall(self.UpdateBlockHoverObjectives, self, block, isHovered or false)
-            end
-        end
+    if self.SuppressBlizzardQuestTrackers then
+        self:SuppressBlizzardQuestTrackers()
     end
-    if self.SortTrackerBlocks then
-        local qot = _G.QuestObjectiveTracker
-        if qot and qot.IsShown and qot:IsShown() then
-            self:SortTrackerBlocks(qot)
-            if self.TrimTrackerGap then self:TrimTrackerGap(qot) end
-        end
-        local cqot = _G.CampaignQuestObjectiveTracker
-        if cqot and cqot.IsShown and cqot:IsShown() then
-            self:SortTrackerBlocks(cqot)
-            if self.TrimTrackerGap then self:TrimTrackerGap(cqot) end
-        end
-    end
-end
-
-local refreshedTrackerSet = {}
-
-local function RefreshOneTracker(self, tracker)
-    if tracker and tracker.IsShown and tracker:IsShown() then
-        if self.SortTrackerBlocks then
-            self:SortTrackerBlocks(tracker)
-        end
-        if self.TrimTrackerGap then
-            self:TrimTrackerGap(tracker)
-        end
+    if self.QueueQuestTrackerUpdate then
+        self:QueueQuestTrackerUpdate()
     end
 end
 
 function ObjectivesMod:RefreshTrackers()
-    local offsetX = (self.db and self.db.blockOffsetX) or 4
-    for block in pairs(skinnedBlocks) do
-        if ProcessBlockIfLive(block) then
-            if block.SetPoint then
-                local parent = (block.GetParent and block:GetParent())
-                if parent then
-                    block:SetPoint("LEFT", parent, "LEFT", offsetX, 0)
-                else
-                    block:SetPoint("LEFT", offsetX, 0)
-                end
-            end
-            if self.ApplyQuestLevelToTitle then
-                ns.Utils.SafeCall(self.ApplyQuestLevelToTitle, self, block)
-            end
-            local titleFS = self.GetBlockTitleFS and self:GetBlockTitleFS(block)
-            if titleFS and ns.Utils and ns.Utils.ApplyTypography then
-                ns.Utils.ApplyTypography(titleFS, self:GetFontPath("titleFont"), self.db.titleFontSize or 14, self:GetFontOutline("titleFontOutline"), self:GetFontShadow("titleFontShadow"))
-            end
-            if self.ForEachBlockLine then
-                self.ForEachBlockLine(block, function(line)
-                    self:StyleObjectiveLine(line)
-                end)
-            end
-            local initHovered = (block.IsMouseOver and block:IsMouseOver()) or (block.HeaderButton and block.HeaderButton.IsMouseOver and block.HeaderButton:IsMouseOver())
-            if self.UpdateBlockHoverObjectives then
-                self:UpdateBlockHoverObjectives(block, initHovered or false)
-            end
-        end
+    if self.SuppressBlizzardQuestTrackers then
+        self:SuppressBlizzardQuestTrackers()
     end
-
-    for k in pairs(refreshedTrackerSet) do refreshedTrackerSet[k] = nil end
-    local otf = _G.ObjectiveTrackerFrame
-    if otf and otf.modules then
-        for _, m in ipairs(otf.modules) do
-            if m and m ~= _G.ScenarioObjectiveTracker and not (objState.SharesWidgetPool and objState.SharesWidgetPool(m)) then
-                refreshedTrackerSet[m] = true
-                RefreshOneTracker(self, m)
-            end
-        end
+    if self.SkinNonQuestBlizzardTrackers then
+        self:SkinNonQuestBlizzardTrackers()
     end
-    for _, trackerName in ipairs(SUB_TRACKERS) do
-        local tracker = _G[trackerName]
-        if tracker and not refreshedTrackerSet[tracker] then
-            refreshedTrackerSet[tracker] = true
-            RefreshOneTracker(self, tracker)
-        end
+    if self.RenderCustomQuestTracker then
+        self:RenderCustomQuestTracker()
     end
 end
 
@@ -590,28 +412,8 @@ function ObjectivesMod:OnZoneChanged()
         self:UpdateQuestLogData()
     end
     self:UpdateTrackerVisibility()
-    for block in pairs(skinnedBlocks) do
-        if ProcessBlockIfLive(block) then
-            if self.ApplyQuestLevelToTitle then
-                ns.Utils.SafeCall(self.ApplyQuestLevelToTitle, self, block)
-            end
-            if self.UpdateBlockHoverObjectives then
-                local isHovered = (self.IsMouseOverBlock and self:IsMouseOverBlock(block)) or (block.IsMouseOver and block:IsMouseOver())
-                ns.Utils.SafeCall(self.UpdateBlockHoverObjectives, self, block, isHovered or false)
-            end
-        end
-    end
-    if self.SortTrackerBlocks then
-        local qot = _G.QuestObjectiveTracker
-        if qot and qot.IsShown and qot:IsShown() then
-            self:SortTrackerBlocks(qot)
-            if self.TrimTrackerGap then self:TrimTrackerGap(qot) end
-        end
-        local cqot = _G.CampaignQuestObjectiveTracker
-        if cqot and cqot.IsShown and cqot:IsShown() then
-            self:SortTrackerBlocks(cqot)
-            if self.TrimTrackerGap then self:TrimTrackerGap(cqot) end
-        end
+    if self.QueueQuestTrackerUpdate then
+        self:QueueQuestTrackerUpdate(true)
     end
 end
 
@@ -634,18 +436,10 @@ function ObjectivesMod:RestoreDefaultView()
         if otf.Header then otf.Header:Show() end
         if otf.HeaderMenu then otf.HeaderMenu:Show() end
         if otf.SetScale then otf:SetScale(1.0) end
-        if otf.SetHeight and self.lastMaxHeight then otf:SetHeight(self.lastMaxHeight) end
         if self.trackerHiddenByAddon and otf.SetAlpha then
             otf:SetAlpha(1)
             self.trackerHiddenByAddon = nil
         end
-    end
-
-    for block in pairs(overflowHiddenBlocks) do
-        if type(block) == "table" and block.used ~= false and block.Show then
-            block:Show()
-        end
-        overflowHiddenBlocks[block] = nil
     end
 
     for bar in pairs(skinnedBars) do
@@ -655,21 +449,19 @@ function ObjectivesMod:RestoreDefaultView()
         end
     end
 
+    if self.HideCustomQuestTracker then
+        self:HideCustomQuestTracker()
+    end
+    if self.RestoreBlizzardQuestTrackers then
+        self:RestoreBlizzardQuestTrackers()
+    end
+
     for block in pairs(skinnedBlocks) do
         local fs = titleFSCache[block]
         if fs and fs.SetFontObject then
             ns.Utils.SafeCall(fs.SetFontObject, fs, "GameFontNormal")
             ns.Utils.SafeCall(fs.SetTextColor, fs, 1, 0.82, 0)
         end
-    end
-
-    local sot = _G.ScenarioObjectiveTracker
-    if sot and sot.StageBlock then
-        sot.StageBlock:Show()
-        if sot.StageBlock.SetAlpha then sot.StageBlock:SetAlpha(1) end
-        if sot.StageBlock.NormalBG and sot.StageBlock.NormalBG.SetAlpha then sot.StageBlock.NormalBG:SetAlpha(1) end
-        if sot.StageBlock.FinalBG and sot.StageBlock.FinalBG.SetAlpha then sot.StageBlock.FinalBG:SetAlpha(1) end
-        if sot.StageBlock.ThemeOverlay and sot.StageBlock.ThemeOverlay.SetAlpha then sot.StageBlock.ThemeOverlay:SetAlpha(1) end
     end
 end
 
@@ -706,10 +498,22 @@ function ObjectivesMod:UpdateTrackerVisibility(event)
 
     if isMPlusActive or inCombat or inInstance then
         otf:SetAlpha(0)
+        if self.questTracker and self.questTracker.SetAlpha then
+            self.questTracker:SetAlpha(0)
+        end
         self.trackerHiddenByAddon = true
+        if self.UpdateCustomItemButtonsAlpha then
+            self:UpdateCustomItemButtonsAlpha(0)
+        end
     elseif self.trackerHiddenByAddon then
         otf:SetAlpha(1)
+        if self.questTracker and self.questTracker.SetAlpha then
+            self.questTracker:SetAlpha(1)
+        end
         self.trackerHiddenByAddon = nil
+        if self.UpdateCustomItemButtonsAlpha then
+            self:UpdateCustomItemButtonsAlpha(1)
+        end
     end
 end
 
@@ -845,6 +649,9 @@ function ObjectivesMod:ApplyPosition()
 
     SuppressObjectiveTrackerOnSizeChanged(otf)
     if not inCombat then
+        if not self.anchor and self.EnsureAnchor then
+            self:EnsureAnchor()
+        end
         self:HookBelowMinimapWidget()
     end
 
@@ -947,17 +754,12 @@ function ObjectivesMod:ApplyPosition()
             end
         end
     end
-end
 
-local function OnObjectiveTrackerUpdateHeight(self)
-    local em = _G.EditModeManagerFrame
-    if (em and em.layoutApplyInProgress) or (self.isEditModeActive and em and em.editModeActive == false) then
-        return
+    if self.LayoutCustomQuestTrackerPosition then
+        self:LayoutCustomQuestTrackerPosition()
     end
-    if not self.settingHeight and self.db and self.db.enabled ~= false then
-        self.settingHeight = true
-        ns.Utils.SafeCall(self.ApplyScaleAndHeight, self)
-        self.settingHeight = nil
+    if not inCombat and self.SyncCustomQuestItemButtons then
+        self:SyncCustomQuestItemButtons()
     end
 end
 
@@ -965,15 +767,6 @@ function ObjectivesMod:ApplyScaleAndHeight()
     if _G.InCombatLockdown and _G.InCombatLockdown() then return end
     local otf = _G.ObjectiveTrackerFrame
     if not otf or not self.db or not self.db.enabled then return end
-
-    SuppressObjectiveTrackerOnSizeChanged(otf)
-
-    if otf.UpdateHeight and not self.updateHeightHooked and hooksecurefunc then
-        hooksecurefunc(otf, "UpdateHeight", function()
-            ns.Utils.SafeCall(OnObjectiveTrackerUpdateHeight, self)
-        end)
-        self.updateHeightHooked = true
-    end
 
     local scale = self.db.scale or 1.0
     if otf.SetScale then
@@ -984,6 +777,9 @@ function ObjectivesMod:ApplyScaleAndHeight()
     end
     if self.anchor and self.anchor.SetScale then
         self.anchor:SetScale(scale)
+    end
+    if self.questTracker and self.questTracker.SetScale then
+        self.questTracker:SetScale(scale)
     end
 
     local maxH = self.db.maxHeight or 850
@@ -1002,9 +798,7 @@ function ObjectivesMod:ApplyScaleAndHeight()
             end
         end
     end
-    -- Always keep Blizzard's container layout height >= 2500px (covers 40-quest limit in & out of Edit Mode)
-    -- so Blizzard never truncates or skips modules; SortTrackerBlocks enforces maxH visually.
-    local layoutH = math.max(maxH, 2500)
+
     local wantClamp = (self.db.attachedToMinimap == false)
     if otf.SetClampedToScreen then
         otf:SetClampedToScreen(false)
@@ -1014,12 +808,6 @@ function ObjectivesMod:ApplyScaleAndHeight()
     end
 
     self.lastMaxHeight = maxH
-    if otf.SetHeight then
-        local curH = otf.GetHeight and otf:GetHeight()
-        if not curH or ns.Utils.IsSecret(curH) or type(curH) ~= "number" or math.abs(curH - layoutH) > 0.5 then
-            otf:SetHeight(layoutH)
-        end
-    end
     if self.anchor and self.anchor.SetHeight then
         self.anchor:SetHeight(maxH)
     end
@@ -1029,14 +817,19 @@ function ObjectivesMod:OnPlayerEnteringWorld()
     C_Timer.After(0.3, function()
         self:HookBelowMinimapWidget()
         self:HookAllTrackers()
+        if self.HookBlizzardContainerLayout then
+            self:HookBlizzardContainerLayout()
+        end
+        if self.SuppressBlizzardQuestTrackers then
+            self:SuppressBlizzardQuestTrackers()
+        end
         self:SkinAllExisting()
         self:ApplyScaleAndHeight()
         self:ApplyPosition()
         self:UpdateTrackerVisibility()
         self:RefreshTrackers()
     end)
-    -- Second pass: Blizzard re-lays out blocks from QUEST_LOG_UPDATE after our first pass.
-    -- This deferred refresh ensures block heights are correct without requiring a hover.
+    -- Second pass: wait for deferred quest log & scenario widgets after zoning.
     C_Timer.After(1.0, function()
         if self:IsEnabled() then
             self:RefreshTrackers()
@@ -1158,155 +951,21 @@ function ObjectivesMod:HookAllTrackers()
     self:ApplyMasterHeaderVisibility()
 end
 
-local function FormatTrackerLine(line, font, objSize, outline, useShadow)
-    local applyTypo = ns.Utils and ns.Utils.ApplyTypography
-    if line and applyTypo then
-        if line.Dash then
-            applyTypo(line.Dash, font, objSize, outline, useShadow)
-        end
-        if line.Text then
-            applyTypo(line.Text, font, objSize, outline, useShadow)
-        end
-    end
-end
-
-local layoutCtxStack = {}
-local layoutCtxDepth = 0
-
-local function PushLayoutCtx(mod, font, objSize, outline, useShadow)
-    layoutCtxDepth = layoutCtxDepth + 1
-    local ctx = layoutCtxStack[layoutCtxDepth]
-    if not ctx then
-        ctx = {}
-        layoutCtxStack[layoutCtxDepth] = ctx
-    end
-    ctx.mod = mod
-    ctx.font = font
-    ctx.objSize = objSize
-    ctx.outline = outline
-    ctx.useShadow = useShadow
-    return ctx
-end
-
-local function PopLayoutCtx()
-    if layoutCtxDepth > 0 then
-        layoutCtxStack[layoutCtxDepth].mod = nil
-        layoutCtxDepth = layoutCtxDepth - 1
-    end
-end
-
-local function EndLayoutBlockVisitor(block)
-    local ctx = layoutCtxStack[layoutCtxDepth]
-    local mod = ctx and ctx.mod
-    if not mod or not block or IsBlockCachedOrTurnIn(block) then return end
-    if IsStaleQuestBlock(block, block.parentModule) then
-        SuppressStaleBlock(block)
-        return
-    end
-    RestoreStaleBlockIfActive(block)
-    if mod.ApplyQuestLevelToTitle then
-        ns.Utils.SafeCall(mod.ApplyQuestLevelToTitle, mod, block)
-    end
-    if mod.UpdateBlockHoverObjectives then
-        local isHovered = (mod.IsMouseOverBlock and mod:IsMouseOverBlock(block)) or (block.IsMouseOver and block:IsMouseOver())
-        ns.Utils.SafeCall(mod.UpdateBlockHoverObjectives, mod, block, isHovered or false)
-    end
-end
-
-local function RunEndLayoutInner(mod, tracker)
-    ForEachTrackerBlock(tracker, EndLayoutBlockVisitor)
-    if mod.SortTrackerBlocks then
-        mod:SortTrackerBlocks(tracker)
-    end
-    if mod.TrimTrackerGap then
-        mod:TrimTrackerGap(tracker)
-    end
-end
-
-local function RunTrackerEndLayout(mod, tracker)
-    PushLayoutCtx(mod)
-    ns.Utils.SafeCall(RunEndLayoutInner, mod, tracker)
-    PopLayoutCtx()
-end
-
-local function LayoutLineVisitor(line)
-    local ctx = layoutCtxStack[layoutCtxDepth]
-    if ctx then
-        FormatTrackerLine(line, ctx.font, ctx.objSize, ctx.outline, ctx.useShadow)
-    end
-end
-
-local function LayoutBlockVisitor(block)
-    local ctx = layoutCtxStack[layoutCtxDepth]
-    local mod = ctx and ctx.mod
-    if not mod then return end
-    local itemBtn = block and (block.itemButton or block.ItemButton or (block.GetItemButton and block:GetItemButton()))
-    if itemBtn and mod.SkinQuestItemButton then
-        ns.Utils.SafeCall(mod.SkinQuestItemButton, mod, block, itemBtn)
-    end
-    if not skinnedBlocks[block] then
-        ns.Utils.SafeCall(mod.SkinBlock, mod, block)
-    else
-        if mod.ApplyQuestLevelToTitle then
-            ns.Utils.SafeCall(mod.ApplyQuestLevelToTitle, mod, block)
-        end
-        if mod.UpdateBlockHoverObjectives then
-            local isHovered = (mod.IsMouseOverBlock and mod:IsMouseOverBlock(block)) or (block.IsMouseOver and block:IsMouseOver())
-            ns.Utils.SafeCall(mod.UpdateBlockHoverObjectives, mod, block, isHovered or false)
-        end
-        if mod.ForEachBlockLine then
-            mod.ForEachBlockLine(block, LayoutLineVisitor)
-        elseif block.usedLines then
-            for _, line in pairs(block.usedLines) do LayoutLineVisitor(line) end
-        end
-    end
-end
-
-local function RunLayoutContentsInner(mod, tracker)
-    local font = mod:GetFontPath("objectiveFont")
-    local objSize = mod.db.objectiveFontSize or 14
-    local outline = mod:GetFontOutline("objectiveFontOutline")
-    local useShadow = mod:GetFontShadow("objectiveFontShadow")
-    PushLayoutCtx(mod, font, objSize, outline, useShadow)
-
-    ForEachTrackerBlock(tracker, LayoutBlockVisitor)
-
-    if tracker.usedProgressBars then
-        for _, bar in pairs(tracker.usedProgressBars) do
-            ns.Utils.SafeCall(mod.SkinProgressBar, mod, bar)
-        end
-    end
-    if not tracker.EndLayout then
-        if mod.SortTrackerBlocks then
-            ns.Utils.SafeCall(mod.SortTrackerBlocks, mod, tracker)
-        end
-        if mod.TrimTrackerGap then
-            ns.Utils.SafeCall(mod.TrimTrackerGap, mod, tracker)
-        end
-    end
-    mod:UpdateAllDividers()
-end
-
-local function RunTrackerLayoutContents(mod, tracker)
-    local depthBefore = layoutCtxDepth
-    ns.Utils.SafeCall(RunLayoutContentsInner, mod, tracker)
-    while layoutCtxDepth > depthBefore do
-        PopLayoutCtx()
-    end
-end
-
-local function OnTrackerAnchorBlock(mod, t, block)
-    if block and block.SetPoint then
-        local offsetX = (mod.db and mod.db.blockOffsetX) or 4
-        local parent = (block.GetParent and block:GetParent()) or t
-        block:SetPoint("LEFT", parent, "LEFT", offsetX, 0)
-    end
-end
-
 local function OnTrackerGetProgressBar(mod, t, line)
     local bar = (t and t.usedProgressBars and t.usedProgressBars[line]) or (line and line.progressBar)
-    if bar then
+    if bar and mod.SkinProgressBar then
         mod:SkinProgressBar(bar)
+    end
+end
+
+local function OnPassiveTrackerSetCollapsed()
+    if ObjectivesMod.UpdateAllDividers then
+        ns.Utils.SafeCall(ObjectivesMod.UpdateAllDividers, ObjectivesMod)
+    end
+    if ObjectivesMod.SyncCustomTrackerLayout then
+        ns.Utils.SafeCall(ObjectivesMod.SyncCustomTrackerLayout, ObjectivesMod)
+    elseif ObjectivesMod.LayoutCustomQuestTrackerPosition then
+        ns.Utils.SafeCall(ObjectivesMod.LayoutCustomQuestTrackerPosition, ObjectivesMod)
     end
 end
 
@@ -1314,56 +973,27 @@ function ObjectivesMod:HookTracker(tracker)
     if not tracker or hookedTrackers[tracker] then return end
     hookedTrackers[tracker] = true
 
+    if tracker == _G.QuestObjectiveTracker or tracker == _G.CampaignQuestObjectiveTracker then
+        return
+    end
     if objState.SharesWidgetPool and objState.SharesWidgetPool(tracker) then
         return
     end
 
     if tracker.SetCollapsed and not self:IsHooked(tracker, "SetCollapsed") then
-        self:SecureHook(tracker, "SetCollapsed", function()
-            ns.Utils.SafeCall(self.UpdateAllDividers, self)
-        end)
-    end
-
-    if tracker.EndLayout and not self:IsHooked(tracker, "EndLayout") then
-        self:SecureHook(tracker, "EndLayout", function()
-            if self.IsEnabled and not self:IsEnabled() then return end
-            RunTrackerEndLayout(self, tracker)
-        end)
+        self:SecureHook(tracker, "SetCollapsed", OnPassiveTrackerSetCollapsed)
     end
 
     if tracker.Header then
         self:SkinHeader(tracker.Header)
         if tracker.Header.SetCollapsed and not self:IsHooked(tracker.Header, "SetCollapsed") then
-            self:SecureHook(tracker.Header, "SetCollapsed", function()
-                ns.Utils.SafeCall(self.UpdateAllDividers, self)
-            end)
+            self:SecureHook(tracker.Header, "SetCollapsed", OnPassiveTrackerSetCollapsed)
         end
     end
 
-    if tracker.AnchorBlock and not self:IsHooked(tracker, "AnchorBlock") then
-        self:SecureHook(tracker, "AnchorBlock", function(t, block)
-            ns.Utils.SafeCall(OnTrackerAnchorBlock, self, t, block)
-        end)
-    end
-
     if tracker.GetProgressBar and not self:IsHooked(tracker, "GetProgressBar") then
-        self:SecureHook(tracker, "GetProgressBar", function(t, line, _)
+        self:SecureHook(tracker, "GetProgressBar", function(t, line)
             ns.Utils.SafeCall(OnTrackerGetProgressBar, self, t, line)
-        end)
-    end
-
-    if tracker.AddBlock and not self:IsHooked(tracker, "AddBlock") then
-        self:SecureHook(tracker, "AddBlock", function(_, block)
-            if block then
-                ns.Utils.SafeCall(self.SkinBlock, self, block)
-            end
-        end)
-    end
-
-    if tracker.LayoutContents and not self:IsHooked(tracker, "LayoutContents") then
-        self:SecureHook(tracker, "LayoutContents", function()
-            if self.IsEnabled and not self:IsEnabled() then return end
-            RunTrackerLayoutContents(self, tracker)
         end)
     end
 end
@@ -1377,6 +1007,9 @@ function ObjectivesMod:RefreshSettings()
     self:UpdateFonts()
     self:SkinAllExisting()
     self:UpdateTrackerVisibility()
+    if self.RenderCustomQuestTracker then
+        self:RenderCustomQuestTracker()
+    end
     if LEM and LEM.RefreshFrameSettings and self.anchor then
         LEM:RefreshFrameSettings(self.anchor)
     end

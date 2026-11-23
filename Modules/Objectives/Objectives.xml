@@ -3,6 +3,7 @@
     <Script file="Objectives.lua"/>
     <Script file="Skinning.lua"/>
     <Script file="Quests.lua"/>
+    <Script file="CustomTracker.lua"/>
     <Script file="Scenario.lua"/>
     <Script file="Options.lua"/>
 </Ui>
