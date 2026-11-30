@@ -314,9 +314,6 @@ end
 
 local function OnCollapseDelayTimer()
     ObjectivesMod.customCollapseTimer = nil
-    if SafeInCombat() and activeItemCount > 0 then
-        return
-    end
     local pendingID = ObjectivesMod.pendingCollapseQuestID
     ObjectivesMod.pendingCollapseQuestID = nil
     if pendingID and ObjectivesMod.hoveredQuestID == pendingID then
@@ -339,15 +336,13 @@ end
 function ObjectivesMod:HandleCustomRowEnter(row)
     if not row or not row.questID then return end
     self:CancelCustomCollapseTimer()
+    local prevHovered = self.hoveredQuestID
+    self.hoveredQuestID = row.questID
     if row.Highlight and row.Highlight.Show then
         row.Highlight:Show()
     end
-    if not (SafeInCombat() and activeItemCount > 0) then
-        local prevHovered = self.hoveredQuestID
-        self.hoveredQuestID = row.questID
-        if prevHovered ~= row.questID and self.db and self.db.hoverObjectiveText then
-            self:RenderCustomQuestTracker()
-        end
+    if prevHovered ~= row.questID and self.db and self.db.hoverObjectiveText then
+        self:RenderCustomQuestTracker()
     end
     if self.ShowQuestTooltip then
         ns.Utils.SafeCall(self.ShowQuestTooltip, self, row)
@@ -361,9 +356,6 @@ function ObjectivesMod:HandleCustomRowLeave(row)
     end
     if self.HideQuestTooltip then
         ns.Utils.SafeCall(self.HideQuestTooltip, self, row)
-    end
-    if SafeInCombat() and activeItemCount > 0 then
-        return
     end
     local qID = row.questID
     if not qID or self.hoveredQuestID ~= qID then return end
@@ -391,12 +383,12 @@ end
 
 local function OpenQuestDetailsUI(questID)
     if not questID then return end
-    if _G.QuestUtil and _G.QuestUtil.OpenQuestDetails then
-        ns.Utils.SafeCall(_G.QuestUtil.OpenQuestDetails, questID)
-        return
-    end
     if _G.QuestMapFrame_OpenToQuestDetails then
         ns.Utils.SafeCall(_G.QuestMapFrame_OpenToQuestDetails, questID)
+        return
+    end
+    if _G.QuestUtil and _G.QuestUtil.OpenQuestDetails then
+        ns.Utils.SafeCall(_G.QuestUtil.OpenQuestDetails, questID)
         return
     end
     local cql = _G.C_QuestLog
@@ -819,9 +811,24 @@ local function AcquireItemButton(btnIdx)
         end
         btn.Icon = icon
 
-        local count = btn.CreateFontString and btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+        local cd = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+        if cd then
+            SafeWidgetCall(cd, "SetAllPoints", btn)
+        end
+        btn.Cooldown = cd
+
+        local countOverlay = CreateFrame("Frame", nil, btn)
+        if countOverlay then
+            SafeWidgetCall(countOverlay, "SetAllPoints", btn)
+            if countOverlay.EnableMouse then SafeWidgetCall(countOverlay, "EnableMouse", false) end
+            if btn.GetFrameLevel and countOverlay.SetFrameLevel then
+                SafeWidgetCall(countOverlay, "SetFrameLevel", (btn:GetFrameLevel() or 0) + 5)
+            end
+        end
+        local countParent = countOverlay or btn
+        local count = countParent.CreateFontString and countParent:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
         if count then
-            SafeWidgetCall(count, "SetPoint", "BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+            SafeWidgetCall(count, "SetPoint", "BOTTOMRIGHT", countParent, "BOTTOMRIGHT", -1, 1)
         end
         btn.Count = count
 
@@ -1144,9 +1151,65 @@ function ObjectivesMod:UpdateCustomItemButtonsAlpha(alpha)
     end
 end
 
+local function ResolveItemButtonCooldown(btn)
+    if not btn then return nil end
+    if btn.logIndex and _G.GetQuestLogSpecialItemCooldown then
+        local ok, start, duration, enable = ns.Utils.SafeCall(_G.GetQuestLogSpecialItemCooldown, btn.logIndex)
+        if ok and start ~= nil then
+            return start, duration, enable
+        end
+    end
+    local itemID = type(btn.itemLink) == "string" and tonumber(btn.itemLink:match("item:(%d+)"))
+    if itemID then
+        local getCD = (_G.C_Item and _G.C_Item.GetItemCooldown) or _G.GetItemCooldown
+        if getCD then
+            local ok, start, duration, enable = ns.Utils.SafeCall(getCD, itemID)
+            if ok and start ~= nil then
+                return start, duration, enable
+            end
+        end
+    end
+    return nil
+end
+
+local function UpdateSingleItemButtonCooldown(btn)
+    if not btn or not btn.Cooldown then return end
+    local start, duration, enable = ResolveItemButtonCooldown(btn)
+    if IsSecret(start) or IsSecret(duration) or IsSecret(enable) or start == nil then
+        return
+    end
+    duration = duration or 0
+    if _G.CooldownFrame_Set then
+        ns.Utils.SafeCall(_G.CooldownFrame_Set, btn.Cooldown, start, duration, enable)
+    elseif type(start) == "number" and type(duration) == "number" and start > 0 and duration > 0 then
+        if btn.Cooldown.SetCooldown then
+            btn.Cooldown:SetCooldown(start, duration)
+        end
+    elseif btn.Cooldown.Clear then
+        btn.Cooldown:Clear()
+    end
+    if btn.Icon and btn.Icon.SetVertexColor then
+        if type(duration) == "number" and duration > 0 and enable == 0 then
+            btn.Icon:SetVertexColor(0.4, 0.4, 0.4)
+        else
+            btn.Icon:SetVertexColor(1, 1, 1)
+        end
+    end
+end
+
+function ObjectivesMod:UpdateCustomQuestItemCooldowns()
+    for i = 1, #itemButtonPool do
+        local btn = itemButtonPool[i]
+        if btn and (not btn.IsShown or btn:IsShown()) and (btn.logIndex or btn.itemLink) then
+            UpdateSingleItemButtonCooldown(btn)
+        end
+    end
+end
+
 function ObjectivesMod:SyncCustomQuestItemButtons()
     if SafeInCombat() then
         self.pendingCustomItemUpdate = true
+        self:UpdateCustomQuestItemCooldowns()
         return
     end
     self.pendingCustomItemUpdate = nil
@@ -1172,6 +1235,7 @@ function ObjectivesMod:SyncCustomQuestItemButtons()
         local btn = AcquireItemButton(i)
         btn.questID = info.questID
         btn.logIndex = info.logIndex
+        btn.itemLink = info.itemLink
         if btn.SetAttribute then
             btn:SetAttribute("type", "item")
             btn:SetAttribute("item", info.itemLink)
@@ -1203,6 +1267,7 @@ function ObjectivesMod:SyncCustomQuestItemButtons()
                 btn:SetPoint("TOPRIGHT", anchorRef, "TOPLEFT", -4, topLift - usedByBlizz - (info.yOffset or 0))
             end
         end
+        UpdateSingleItemButtonCooldown(btn)
         if btn.Show then
             btn:Show()
         end
@@ -1212,6 +1277,10 @@ function ObjectivesMod:SyncCustomQuestItemButtons()
         if btn then
             btn.questID = nil
             btn.logIndex = nil
+            btn.itemLink = nil
+            if btn.Cooldown and btn.Cooldown.Clear then
+                btn.Cooldown:Clear()
+            end
             if btn.Hide then
                 btn:Hide()
             end
@@ -1294,8 +1363,10 @@ local function RenderCustomSection(self, entries, headerFrame, isCollapsed)
 
     local startCursor = renderCtx.yCursor
     local startRendered = renderCtx.renderedCount
+    local headerDivPad = (self.db and self.db.showAccentDivider ~= false) and ((self.db.dividerThickness or 2) + 2) or 0
+    local sectionHeaderStep = 28 + headerDivPad
     if headerFrame then
-        if (renderCtx.renderedCount > 0) and (renderCtx.yCursor + 28 > remainingBudget) then
+        if (renderCtx.renderedCount > 0) and (renderCtx.yCursor + sectionHeaderStep > remainingBudget) then
             SafeWidgetCall(headerFrame, "Hide")
             local div = self.GetAccentDivider and self:GetAccentDivider(headerFrame)
             if div then SafeWidgetCall(div, "Hide") end
@@ -1305,7 +1376,7 @@ local function RenderCustomSection(self, entries, headerFrame, isCollapsed)
         SafeWidgetCall(headerFrame, "ClearAllPoints")
         SafeWidgetCall(headerFrame, "SetPoint", "TOPLEFT", qt, "TOPLEFT", 0, -renderCtx.yCursor)
         ApplySectionHeaderStyle(self, headerFrame, width, isCollapsed)
-        renderCtx.yCursor = renderCtx.yCursor + 26
+        renderCtx.yCursor = renderCtx.yCursor + sectionHeaderStep
     end
     if isCollapsed then
         return
@@ -1493,7 +1564,8 @@ function ObjectivesMod:RenderCustomQuestTracker()
         SafeWidgetCall(qt.masterHeader, "ClearAllPoints")
         SafeWidgetCall(qt.masterHeader, "SetPoint", "TOPLEFT", qt, "TOPLEFT", 0, 0)
         ApplySectionHeaderStyle(self, qt.masterHeader, width, self.customMasterCollapsed == true)
-        yCursor = yCursor + 26
+        local divPad = (self.db.showAccentDivider ~= false) and (self.db.dividerThickness or 2) or 0
+        yCursor = yCursor + 26 + divPad
     else
         SafeWidgetCall(qt.masterHeader, "Hide")
         local div = self.GetAccentDivider and self:GetAccentDivider(qt.masterHeader)

@@ -1936,6 +1936,168 @@ function AB:LayoutBar(barKey)
     self.layoutInProgress[barKey] = nil
 end
 
+local function GetCurrentBarSize(container)
+    if container and container.GetWidth and container.GetHeight then
+        local okW, w = ns.Utils.SafeCall(container.GetWidth, container)
+        local okH, h = ns.Utils.SafeCall(container.GetHeight, container)
+        if okW and IsSecretSafeNumber(w) and w > 0 and okH and IsSecretSafeNumber(h) and h > 0 then
+            return w, h
+        end
+    end
+    return 36, 36
+end
+
+function AB:NormalizeBarGrowthDirection(db)
+    if not db then return "LEFT_TO_RIGHT" end
+    local g = db.growthDirection
+    if db.orientation == "VERTICAL" then
+        if g == "UP" or g == "BOTTOM_TO_TOP" then
+            return "BOTTOM_TO_TOP"
+        elseif g == "CENTER_VERTICAL" then
+            return "CENTER_VERTICAL"
+        end
+        return "TOP_TO_BOTTOM"
+    end
+    if g == "LEFT" or g == "RIGHT_TO_LEFT" then
+        return "RIGHT_TO_LEFT"
+    elseif g == "CENTER" or g == "CENTER_HORIZONTAL" then
+        return "CENTER_HORIZONTAL"
+    end
+    return "LEFT_TO_RIGHT"
+end
+
+function AB:ResolveBarStartPoint(currentPoint, growthDir)
+    local pt = currentPoint or "BOTTOM"
+    local vert = pt:find("TOP") and "TOP" or (pt:find("BOTTOM") and "BOTTOM" or "")
+    local horiz = pt:find("LEFT") and "LEFT" or (pt:find("RIGHT") and "RIGHT" or "")
+    if growthDir == "LEFT_TO_RIGHT" then
+        return vert ~= "" and (vert .. "LEFT") or "LEFT"
+    elseif growthDir == "RIGHT_TO_LEFT" then
+        return vert ~= "" and (vert .. "RIGHT") or "RIGHT"
+    elseif growthDir == "CENTER_HORIZONTAL" then
+        return vert ~= "" and vert or "CENTER"
+    elseif growthDir == "TOP_TO_BOTTOM" then
+        return "TOP" .. horiz
+    elseif growthDir == "BOTTOM_TO_TOP" then
+        return "BOTTOM" .. horiz
+    elseif growthDir == "CENTER_VERTICAL" then
+        return horiz ~= "" and horiz or "CENTER"
+    end
+    return pt
+end
+
+function AB:ResolveGrowthFromStartPoint(startPoint, orientation)
+    local pt = startPoint or "BOTTOMLEFT"
+    if orientation == "VERTICAL" then
+        if pt:find("TOP") then return "TOP_TO_BOTTOM" end
+        if pt:find("BOTTOM") then return "BOTTOM_TO_TOP" end
+        return "CENTER_VERTICAL"
+    end
+    if pt:find("LEFT") then return "LEFT_TO_RIGHT" end
+    if pt:find("RIGHT") then return "RIGHT_TO_LEFT" end
+    return "CENTER_HORIZONTAL"
+end
+
+function AB:GetBarStartPoint(barKey, db)
+    db = db or (self.db and self.db[barKey])
+    if not db then return "BOTTOM" end
+    if db.startPoint then return db.startPoint end
+    if barKey == "stance" then
+        local growthDir = self:NormalizeBarGrowthDirection(db)
+        return self:ResolveBarStartPoint(db.point or "BOTTOM", growthDir)
+    end
+    return db.point or "BOTTOM"
+end
+
+function AB:ResolveEffectiveGridDirection(growthDir, startPoint, isMultiLine)
+    local sp = startPoint or "TOPLEFT"
+    if growthDir == "LEFT_TO_RIGHT" then
+        if isMultiLine and sp:find("BOTTOM") then return "RIGHT_UP" end
+        return "LEFT_TO_RIGHT"
+    elseif growthDir == "RIGHT_TO_LEFT" then
+        if isMultiLine and sp:find("BOTTOM") then return "LEFT_UP" end
+        return "RIGHT_TO_LEFT"
+    elseif growthDir == "CENTER_HORIZONTAL" then
+        if isMultiLine and sp:find("BOTTOM") then return "CENTER_HORIZONTAL_UP" end
+        return "CENTER_HORIZONTAL"
+    elseif growthDir == "TOP_TO_BOTTOM" then
+        if not isMultiLine then return "TOP_TO_BOTTOM" end
+        return sp:find("RIGHT") and "DOWN_LEFT" or "DOWN_RIGHT"
+    elseif growthDir == "BOTTOM_TO_TOP" then
+        if not isMultiLine then return "BOTTOM_TO_TOP" end
+        return sp:find("RIGHT") and "UP_LEFT" or "UP_RIGHT"
+    elseif growthDir == "CENTER_VERTICAL" then
+        if isMultiLine and sp:find("RIGHT") then return "CENTER_VERTICAL_LEFT" end
+        return "CENTER_VERTICAL"
+    end
+    return "LEFT_TO_RIGHT"
+end
+
+local function ApplyBarAnchorMigration(barDb, container, oldStart, newStart, optW, optH)
+    if oldStart ~= newStart and ns.Utils and ns.Utils.MigratePointCoordinates then
+        local w, h = optW, optH
+        if not w or not h then
+            w, h = GetCurrentBarSize(container)
+        end
+        barDb.x, barDb.y = ns.Utils.MigratePointCoordinates(oldStart, newStart, barDb.x or 0, barDb.y or 0, w, h)
+    end
+    barDb.startPoint = newStart
+end
+
+function AB:SetBarGrowthDirection(barKey, growthDir)
+    self.db[barKey] = self.db[barKey] or {}
+    local db = self.db[barKey]
+    local oldStart = self:GetBarStartPoint(barKey, db)
+    if growthDir == "TOP_TO_BOTTOM" or growthDir == "BOTTOM_TO_TOP" or growthDir == "CENTER_VERTICAL" then
+        db.orientation = "VERTICAL"
+    else
+        db.orientation = "HORIZONTAL"
+    end
+    db.growthDirection = growthDir
+    local normDir = self:NormalizeBarGrowthDirection(db)
+    db.growthDirection = normDir
+    local newStart = self:ResolveBarStartPoint(oldStart, normDir)
+    ApplyBarAnchorMigration(db, self.bars and self.bars[barKey], oldStart, newStart)
+    self:LayoutBar(barKey)
+end
+
+function AB:SetBarStartPoint(barKey, newStartPoint)
+    self.db[barKey] = self.db[barKey] or {}
+    local db = self.db[barKey]
+    local oldStart = self:GetBarStartPoint(barKey, db)
+    ApplyBarAnchorMigration(db, self.bars and self.bars[barKey], oldStart, newStartPoint)
+    local cfg = BAR_CONFIGS[barKey]
+    if not cfg or (cfg.count or 1) > 1 then
+        db.growthDirection = self:ResolveGrowthFromStartPoint(newStartPoint, db.orientation or "HORIZONTAL")
+    end
+    self:LayoutBar(barKey)
+end
+
+function AB:SetBarOrientation(barKey, orientation)
+    self.db[barKey] = self.db[barKey] or {}
+    local db = self.db[barKey]
+    local oldStart = self:GetBarStartPoint(barKey, db)
+    db.orientation = (orientation == "VERTICAL") and "VERTICAL" or "HORIZONTAL"
+    if db.orientation == "VERTICAL" then
+        if db.growthDirection == "CENTER_HORIZONTAL" then
+            db.growthDirection = "CENTER_VERTICAL"
+        elseif db.growthDirection ~= "TOP_TO_BOTTOM" and db.growthDirection ~= "BOTTOM_TO_TOP" and db.growthDirection ~= "CENTER_VERTICAL" then
+            db.growthDirection = oldStart:find("BOTTOM") and "BOTTOM_TO_TOP" or "TOP_TO_BOTTOM"
+        end
+    else
+        if db.growthDirection == "CENTER_VERTICAL" then
+            db.growthDirection = "CENTER_HORIZONTAL"
+        elseif db.growthDirection ~= "LEFT_TO_RIGHT" and db.growthDirection ~= "RIGHT_TO_LEFT" and db.growthDirection ~= "CENTER_HORIZONTAL" then
+            db.growthDirection = oldStart:find("RIGHT") and "RIGHT_TO_LEFT" or "LEFT_TO_RIGHT"
+        end
+    end
+    if barKey == "stance" or db.startPoint then
+        local newStart = self:ResolveBarStartPoint(oldStart, db.growthDirection)
+        ApplyBarAnchorMigration(db, self.bars and self.bars[barKey], oldStart, newStart)
+    end
+    self:LayoutBar(barKey)
+end
+
 function AB:LayoutBarInternal(barKey)
     local container = self.bars[barKey]
     if not container then return end
@@ -2104,11 +2266,21 @@ function AB:LayoutBarInternal(barKey)
         totalH = (numRows * btnSize) + math.max(0, (numRows - 1) * spacing)
     end
     if container.SetSize then container:SetSize(totalW, totalH) end
+    local growthDir = self:NormalizeBarGrowthDirection(db)
+    local anchorPoint = db.point or "BOTTOM"
+    if barKey == "stance" and not db.startPoint then
+        local targetStart = self:ResolveBarStartPoint(anchorPoint, growthDir)
+        ApplyBarAnchorMigration(db, container, anchorPoint, targetStart, totalW, totalH)
+    end
+    local startPt = self:GetBarStartPoint(barKey, db)
+    local isMultiLine = (displayCount > perLine)
+    local useLegacyDefaultGrid = (not db.startPoint and growthDir == "LEFT_TO_RIGHT" and not isVertical)
+    local effectiveGridDir = useLegacyDefaultGrid and "LEFT_TO_RIGHT" or self:ResolveEffectiveGridDirection(growthDir, startPt, isMultiLine)
+
     local inCombat = (_G.InCombatLockdown and _G.InCombatLockdown()) or false
     if not inCombat and container.ClearAllPoints and container.SetPoint then
-        local pt = db.point or "BOTTOM"
         container:ClearAllPoints()
-        container:SetPoint(pt, UIParent, pt, db.x or 0, db.y or 0)
+        container:SetPoint(startPt, UIParent, anchorPoint, db.x or 0, db.y or 0)
     end
 
     if #buttons == 0 then return end
@@ -2153,18 +2325,26 @@ function AB:LayoutBarInternal(barKey)
             if btn.Show then btn:Show() end
             if btn.ClearAllPoints then btn:ClearAllPoints() end
 
-            local x, y
+            local x, y, btnAnchor
             if ns.Utils and ns.Utils.GetGridItemOffset then
-                x, y = ns.Utils.GetGridItemOffset("LEFT_TO_RIGHT", i, displayCount, perLine, btnSize, btnSize, spacing, spacing, isVertical)
+                x, y, btnAnchor = ns.Utils.GetGridItemOffset(effectiveGridDir, i, displayCount, perLine, btnSize, btnSize, spacing, spacing, isVertical)
             else
                 local col = isVertical and math.floor((i - 1) / perLine) or ((i - 1) % perLine)
                 local row = isVertical and ((i - 1) % perLine) or math.floor((i - 1) / perLine)
                 x = col * (btnSize + spacing)
                 y = -row * (btnSize + spacing)
+                btnAnchor = "TOPLEFT"
             end
+            if useLegacyDefaultGrid and not isMultiLine then
+                btnAnchor = "TOPLEFT"
+            else
+                btnAnchor = btnAnchor or "TOPLEFT"
+            end
+            local isCenteredMultiLine = isMultiLine and (growthDir == "CENTER_HORIZONTAL" or growthDir == "CENTER_VERTICAL")
+            local btnPoint = isCenteredMultiLine and "CENTER" or btnAnchor
 
             if btn.SetSize then btn:SetSize(btnSize, btnSize) end
-            if btn.SetPoint then btn:SetPoint("TOPLEFT", container, "TOPLEFT", x, y) end
+            if btn.SetPoint then btn:SetPoint(btnPoint, container, btnAnchor, x, y) end
             self:UpdateOverlayContainment(btn)
         else
             if btn.Hide then btn:Hide() end

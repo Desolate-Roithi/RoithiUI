@@ -249,9 +249,80 @@ function AB:GetOptions()
                         end,
                         set = function(_, val)
                             local bKey = self.selectedBar or "bar1"
-                            self.db[bKey] = self.db[bKey] or {}
-                            self.db[bKey].orientation = val
-                            self:LayoutBar(bKey)
+                            if self.SetBarOrientation then
+                                self:SetBarOrientation(bKey, val)
+                            else
+                                self.db[bKey] = self.db[bKey] or {}
+                                self.db[bKey].orientation = val
+                                self:LayoutBar(bKey)
+                            end
+                        end,
+                    },
+                    growthDirection = {
+                        type = "select",
+                        name = L["Grow Direction"] or "Grow Direction",
+                        order = 7.2,
+                        hidden = function()
+                            local bKey = self.selectedBar or "bar1"
+                            return bKey == "extraAction" or bKey == "zoneAction"
+                        end,
+                        values = {
+                            ["LEFT_TO_RIGHT"] = L["Left to Right (Grow Right)"] or "Left to Right (Grow Right)",
+                            ["RIGHT_TO_LEFT"] = L["Right to Left (Grow Left)"] or "Right to Left (Grow Left)",
+                            ["CENTER_HORIZONTAL"] = L["Centered Horizontal"] or "Centered Horizontal",
+                            ["TOP_TO_BOTTOM"] = L["Top to Bottom (Grow Down)"] or "Top to Bottom (Grow Down)",
+                            ["BOTTOM_TO_TOP"] = L["Bottom to Top (Grow Up)"] or "Bottom to Top (Grow Up)",
+                            ["CENTER_VERTICAL"] = L["Centered Vertical"] or "Centered Vertical",
+                        },
+                        sorting = {
+                            "LEFT_TO_RIGHT",
+                            "RIGHT_TO_LEFT",
+                            "CENTER_HORIZONTAL",
+                            "TOP_TO_BOTTOM",
+                            "BOTTOM_TO_TOP",
+                            "CENTER_VERTICAL",
+                        },
+                        get = function()
+                            local bKey = self.selectedBar or "bar1"
+                            local db = self.db[bKey] or {}
+                            if self.NormalizeBarGrowthDirection then
+                                return self:NormalizeBarGrowthDirection(db)
+                            end
+                            return db.growthDirection or (db.orientation == "VERTICAL" and "TOP_TO_BOTTOM" or "LEFT_TO_RIGHT")
+                        end,
+                        set = function(_, val)
+                            local bKey = self.selectedBar or "bar1"
+                            if self.SetBarGrowthDirection then
+                                self:SetBarGrowthDirection(bKey, val)
+                            else
+                                self.db[bKey] = self.db[bKey] or {}
+                                self.db[bKey].growthDirection = val
+                                self:LayoutBar(bKey)
+                            end
+                        end,
+                    },
+                    startPoint = {
+                        type = "select",
+                        name = L["Start Point"] or "Start Point",
+                        order = 7.4,
+                        values = (ns.Utils and ns.Utils.GetAnchorDropdownValues) and ns.Utils.GetAnchorDropdownValues() or {},
+                        sorting = (ns.Utils and ns.Utils.ANCHOR_POINTS) or nil,
+                        get = function()
+                            local bKey = self.selectedBar or "bar1"
+                            if self.GetBarStartPoint then
+                                return self:GetBarStartPoint(bKey, self.db[bKey])
+                            end
+                            return self.db[bKey] and (self.db[bKey].startPoint or self.db[bKey].point) or "BOTTOM"
+                        end,
+                        set = function(_, val)
+                            local bKey = self.selectedBar or "bar1"
+                            if self.SetBarStartPoint then
+                                self:SetBarStartPoint(bKey, val)
+                            else
+                                self.db[bKey] = self.db[bKey] or {}
+                                self.db[bKey].startPoint = val
+                                self:LayoutBar(bKey)
+                            end
                         end,
                     },
                     numRows = {
@@ -315,6 +386,44 @@ function AB:GetOptions()
                             local newRows = self:GetNearestDivisor(curRows, clampedVal)
                             self.db[bKey].numRows = newRows
                             self.db[bKey].buttonsPerRow = math.floor(clampedVal / newRows)
+                            self:LayoutBar(bKey)
+                        end,
+                    },
+                    posX = {
+                        type = "range",
+                        name = L["X Position"] or "X Position",
+                        order = 9.1,
+                        min = -2500,
+                        max = 2500,
+                        step = 1,
+                        get = function()
+                            local bKey = self.selectedBar or "bar1"
+                            local defBar = ns.Defaults and ns.Defaults.profile and ns.Defaults.profile.Actionbars and ns.Defaults.profile.Actionbars[bKey]
+                            return (self.db[bKey] and self.db[bKey].x) or (defBar and defBar.x) or 0
+                        end,
+                        set = function(_, val)
+                            local bKey = self.selectedBar or "bar1"
+                            self.db[bKey] = self.db[bKey] or {}
+                            self.db[bKey].x = val
+                            self:LayoutBar(bKey)
+                        end,
+                    },
+                    posY = {
+                        type = "range",
+                        name = L["Y Position"] or "Y Position",
+                        order = 9.2,
+                        min = -1500,
+                        max = 1500,
+                        step = 1,
+                        get = function()
+                            local bKey = self.selectedBar or "bar1"
+                            local defBar = ns.Defaults and ns.Defaults.profile and ns.Defaults.profile.Actionbars and ns.Defaults.profile.Actionbars[bKey]
+                            return (self.db[bKey] and self.db[bKey].y) or (defBar and defBar.y) or 0
+                        end,
+                        set = function(_, val)
+                            local bKey = self.selectedBar or "bar1"
+                            self.db[bKey] = self.db[bKey] or {}
+                            self.db[bKey].y = val
                             self:LayoutBar(bKey)
                         end,
                     },

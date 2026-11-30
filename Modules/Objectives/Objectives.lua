@@ -269,6 +269,7 @@ function ObjectivesMod:OnEnable()
     end
     self:RegisterEvent("QUEST_TURNED_IN", "OnQuestTurnedIn")
     self:RegisterEvent("QUEST_ACCEPTED", "OnQuestAccepted")
+    self:RegisterEvent("BAG_UPDATE_COOLDOWN", "OnQuestItemCooldownUpdate")
     self:RegisterEvent("SUPER_TRACKING_CHANGED", "OnSuperTrackingChanged")
     self:RegisterEvent("PLAYER_ENTERING_WORLD", "OnPlayerEnteringWorld")
     self:RegisterEvent("CHALLENGE_MODE_START", "OnChallengeModeChanged")
@@ -392,6 +393,12 @@ function ObjectivesMod:OnQuestLogUpdate()
     end
     if self.QueueQuestTrackerUpdate then
         self:QueueQuestTrackerUpdate()
+    end
+end
+
+function ObjectivesMod:OnQuestItemCooldownUpdate()
+    if self.UpdateCustomQuestItemCooldowns then
+        self:UpdateCustomQuestItemCooldowns()
     end
 end
 
