@@ -3634,6 +3634,19 @@ function BagsMod:AcquireItemSlot(index)
     end
 
     local hasNativeOnClick = (slot.GetScript and slot:GetScript("OnClick") ~= nil) or false
+    local function GetWarbankDepositModule(s)
+        if not s or s.bag == nil or s.slot == nil or not s.itemData then return nil end
+        if (_G.IsShiftKeyDown and _G.IsShiftKeyDown())
+            or (_G.IsAltKeyDown and _G.IsAltKeyDown())
+            or (_G.IsControlKeyDown and _G.IsControlKeyDown()) then
+            return nil
+        end
+        local bankMod = RoithiUI and RoithiUI.GetModule and RoithiUI:GetModule("Bank", true)
+        if bankMod and bankMod.ShouldDepositBagClickToWarbank and bankMod:ShouldDepositBagClickToWarbank() then
+            return bankMod
+        end
+        return nil
+    end
 
     if slot.HookScript then
         slot:HookScript("PreClick", function(s, button)
@@ -3652,6 +3665,17 @@ function BagsMod:AcquireItemSlot(index)
                         self.db.favorites[s.itemData.itemID] = not self.db.favorites[s.itemData.itemID]
                         self:UpdateInventory(true)
                     end
+                else
+                    local bankMod = GetWarbankDepositModule(s)
+                    if bankMod then
+                        if hasNativeOnClick and s.SetID then
+                            s.roithiPendingWarbankDeposit = true
+                            s:SetID(0)
+                        end
+                        if _G.StackSplitFrame and _G.StackSplitFrame.Hide then
+                            _G.StackSplitFrame:Hide()
+                        end
+                    end
                 end
             end
         end)
@@ -3661,7 +3685,13 @@ function BagsMod:AcquireItemSlot(index)
                 if _G.StackSplitFrame and _G.StackSplitFrame.Hide then
                     _G.StackSplitFrame:Hide()
                 end
-                if _G.IsAltKeyDown and _G.IsAltKeyDown() and s.itemData and s.itemData.itemID then
+                if s.roithiPendingWarbankDeposit then
+                    s.roithiPendingWarbankDeposit = nil
+                    local bankMod = RoithiUI and RoithiUI.GetModule and RoithiUI:GetModule("Bank", true)
+                    if bankMod and bankMod.DepositSingleBagItemToWarbank then
+                        bankMod:DepositSingleBagItemToWarbank(s.bag, s.slot, false)
+                    end
+                elseif _G.IsAltKeyDown and _G.IsAltKeyDown() and s.itemData and s.itemData.itemID then
                     self.db.favorites = self.db.favorites or {}
                     self.db.favorites[s.itemData.itemID] = not self.db.favorites[s.itemData.itemID]
                     self:UpdateInventory(true)
@@ -3685,7 +3715,10 @@ function BagsMod:AcquireItemSlot(index)
                     self.db.favorites[s.itemData.itemID] = not self.db.favorites[s.itemData.itemID]
                     self:UpdateInventory(true)
                 elseif s.bag and s.slot then
-                    if _G.C_Container and _G.C_Container.UseContainerItem then
+                    local bankMod = GetWarbankDepositModule(s)
+                    if bankMod and bankMod.DepositSingleBagItemToWarbank then
+                        bankMod:DepositSingleBagItemToWarbank(s.bag, s.slot, false)
+                    elseif _G.C_Container and _G.C_Container.UseContainerItem then
                         ns.Utils.SafeCall(_G.C_Container.UseContainerItem, s.bag, s.slot)
                     elseif _G.UseContainerItem then
                         ns.Utils.SafeCall(_G.UseContainerItem, s.bag, s.slot)

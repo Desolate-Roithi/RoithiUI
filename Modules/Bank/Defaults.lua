@@ -9,6 +9,7 @@ local defaultSettings = {
     showCategories = true,
     autoDepositReagentsOnOpen = false,
     autoDepositWarboundOnOpen = false,
+    ignoreFavoritesOnAutoDeposit = true,
     activeCategory = "ALL",
     favorites = {},
     columns = 14,

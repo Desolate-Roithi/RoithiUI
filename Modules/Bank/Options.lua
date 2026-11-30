@@ -103,6 +103,16 @@ function BankMod:GetOptions()
                         disabled = function() return self.db.enabled == false or IsNonRetailClient() end,
                         hidden = IsNonRetailClient,
                     },
+                    ignoreFavoritesOnAutoDeposit = {
+                        type = "toggle",
+                        name = L["Ignore Favorites on Auto-Deposit"] or "Ignore Favorites on Auto-Deposit",
+                        desc = L["Prevent Bank and Warbank auto-deposit actions from moving items marked as Favorites."] or "Prevent auto-deposit from moving Favorite items.",
+                        order = 8,
+                        width = "full",
+                        get = function() return self.db.ignoreFavoritesOnAutoDeposit ~= false end,
+                        set = function(_, val) self.db.ignoreFavoritesOnAutoDeposit = val end,
+                        disabled = function() return self.db.enabled == false end,
+                    },
                 },
             },
             layout = {

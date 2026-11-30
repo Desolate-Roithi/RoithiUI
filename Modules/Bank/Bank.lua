@@ -237,8 +237,14 @@ function BankMod:RegisterPopups()
             text = L["Some Warbound items are still refundable. Depositing them will remove their refund timer. Deposit anyway?"] or "Some Warbound items are still refundable. Deposit anyway?",
             button1 = L["Yes"] or _G.ACCEPT or "Yes",
             button2 = L["Cancel"] or _G.CANCEL or "Cancel",
-            OnAccept = function()
-                self:DepositWarbankItems(true)
+            OnAccept = function(_, data)
+                if data and data.bag ~= nil and data.slot ~= nil then
+                    self:DepositSingleBagItemToWarbank(data.bag, data.slot, true, data.guid)
+                elseif data and data.mode == "autodeposit" and data.bankType ~= nil then
+                    self:AutoDepositFiltered(data.bankType, true)
+                else
+                    self:DepositWarbankItems(true)
+                end
             end,
             timeout = 0,
             whileDead = false,
@@ -1624,20 +1630,114 @@ function BankMod:UpdateBankSubFilterBar(frameW)
     return 24
 end
 
+local function GetBagSlotItemID(bag, slot, info, loc)
+    if info and info.itemID then return info.itemID end
+    if _G.C_Container and _G.C_Container.GetContainerItemInfo then
+        local cInfo = _G.C_Container.GetContainerItemInfo(bag, slot)
+        if cInfo and cInfo.itemID then return cInfo.itemID end
+    end
+    if _G.C_Item and _G.C_Item.GetItemID and loc then
+        return _G.C_Item.GetItemID(loc)
+    end
+    return nil
+end
+
+local function IsAutoDepositReagentsEnabled()
+    if _G.GetCVarBool then
+        local ok, enabled = ns.Utils.SafeCall(_G.GetCVarBool, "bankAutoDepositReagents")
+        if ok and enabled ~= nil then
+            return enabled == true
+        end
+    end
+    return true
+end
+
+local function ItemMatchesBankTabDepositFlags(tabs, meta, quality)
+    if not tabs or #tabs == 0 then return false end
+    local fEquip = ResolveBagSlotFlag("ClassEquipment", 0x2)
+    local fCons = ResolveBagSlotFlag("ClassConsumables", 0x4)
+    local fProf = ResolveBagSlotFlag("ClassProfessionGoods", 0x8)
+    local fReag = ResolveBagSlotFlag("ClassReagents", 0x80)
+    local fJunk = ResolveBagSlotFlag("ClassJunk", 0x10)
+    local fCurExp = ResolveBagSlotFlag("ExpansionCurrent", 0x100)
+    local fLegExp = ResolveBagSlotFlag("ExpansionLegacy", 0x200)
+    local classID = meta and meta.classID
+    local isReagent = meta and meta.isCraftingReagent == true
+    local expID = meta and meta.expID
+    local curExp = _G.GetServerExpansionLevel and _G.GetServerExpansionLevel() or nil
+
+    for _, tab in ipairs(tabs) do
+        local flags = tab and tab.depositFlags or 0
+        if flags > 0 then
+            local classMatch = (Shared.HasFlag(flags, fEquip) and (classID == 2 or classID == 4))
+                or (Shared.HasFlag(flags, fCons) and classID == 0)
+                or (Shared.HasFlag(flags, fProf) and classID == 7)
+                or (Shared.HasFlag(flags, fReag) and (isReagent or classID == 5))
+                or (Shared.HasFlag(flags, fJunk) and quality == 0)
+            if classMatch then
+                local wantCur = Shared.HasFlag(flags, fCurExp)
+                local wantLeg = Shared.HasFlag(flags, fLegExp)
+                if (not wantCur and not wantLeg) or (not curExp) or (expID == nil) then
+                    return true
+                elseif (wantCur and expID >= curExp) or (wantLeg and expID < curExp) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+function BankMod:ShouldIgnoreFavoritesOnAutoDeposit()
+    return not (self.db and self.db.ignoreFavoritesOnAutoDeposit == false)
+end
+
+function BankMod:IsBagItemEligibleForAutoDeposit(bankType, bag, slot, info, loc, tabs, includeReagents)
+    if not info or info.isLocked or not info.itemID then return false end
+    if _G.C_Bank and _G.C_Bank.IsItemAllowedInBankType then
+        if not _G.C_Bank.IsItemAllowedInBankType(bankType, loc) then
+            return false
+        end
+    end
+    local link = info.hyperlink or info.hyperLink
+    local meta = Shared.BuildStaticItemMeta(info.itemID, link, info.quality or 1)
+    local bt = _G.Enum and _G.Enum.BankType
+    if bt and bankType == bt.Account then
+        if info.isBound == true or (_G.C_Item and _G.C_Item.IsBoundToAccountUntilEquip and _G.C_Item.IsBoundToAccountUntilEquip(loc)) then
+            return true
+        end
+        if includeReagents and meta and meta.isCraftingReagent == true then
+            return true
+        end
+        if ItemMatchesBankTabDepositFlags(tabs, meta, info.quality) then
+            return true
+        end
+        return false
+    end
+    if meta and meta.isCraftingReagent == true then
+        return true
+    end
+    return ItemMatchesBankTabDepositFlags(tabs, meta, info.quality)
+end
+
 function BankMod:HasRefundableWarboundItems()
     if not (_G.ItemLocation and _G.C_Item and _G.C_Bank) then return false end
     local maxBag = _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS or _G.NUM_BAG_SLOTS or 4
     local bt = _G.Enum and _G.Enum.BankType
     if not (bt and bt.Account) then return false end
+    local favs = self:ShouldIgnoreFavoritesOnAutoDeposit() and Shared.GetSharedFavorites(self) or nil
     for bag = 0, maxBag do
         local num = self:GetNumContainerSlots(bag)
         for slot = 1, num do
             local loc = _G.ItemLocation:CreateFromBagAndSlot(bag, slot)
             if loc and _G.C_Item.DoesItemExist and _G.C_Item.DoesItemExist(loc) then
-                local isWar = _G.C_Item.IsBoundToAccountUntilEquip and _G.C_Item.IsBoundToAccountUntilEquip(loc)
-                local allowed = _G.C_Bank.IsItemAllowedInBankType and _G.C_Bank.IsItemAllowedInBankType(bt.Account, loc)
-                if isWar and allowed and _G.C_Item.CanBeRefunded and _G.C_Item.CanBeRefunded(loc) then
-                    return true
+                local itemID = GetBagSlotItemID(bag, slot, nil, loc)
+                if not (favs and itemID and favs[itemID]) then
+                    local isWar = _G.C_Item.IsBoundToAccountUntilEquip and _G.C_Item.IsBoundToAccountUntilEquip(loc)
+                    local allowed = _G.C_Bank.IsItemAllowedInBankType and _G.C_Bank.IsItemAllowedInBankType(bt.Account, loc)
+                    if isWar and allowed and _G.C_Item.CanBeRefunded and _G.C_Item.CanBeRefunded(loc) then
+                        return true
+                    end
                 end
             end
         end
@@ -1656,18 +1756,22 @@ function BankMod:DepositWarbankItems(ignoreRefundable, skipRefundableOnly)
     end
     local moved = 0
     local maxBag = _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS or _G.NUM_BAG_SLOTS or 4
+    local favs = self:ShouldIgnoreFavoritesOnAutoDeposit() and Shared.GetSharedFavorites(self) or nil
     for bag = 0, maxBag do
         local num = self:GetNumContainerSlots(bag)
         for slot = 1, num do
             if _G.ItemLocation and _G.C_Item and _G.C_Item.DoesItemExist then
                 local loc = _G.ItemLocation:CreateFromBagAndSlot(bag, slot)
                 if loc and _G.C_Item.DoesItemExist(loc) then
-                    local isWar = _G.C_Item.IsBoundToAccountUntilEquip and _G.C_Item.IsBoundToAccountUntilEquip(loc)
-                    local allowed = _G.C_Bank.IsItemAllowedInBankType and _G.C_Bank.IsItemAllowedInBankType(bt.Account, loc)
-                    local isRefund = _G.C_Item.CanBeRefunded and _G.C_Item.CanBeRefunded(loc)
-                    if isWar and allowed and ((not skipRefundableOnly) or (not isRefund)) then
-                        ns.Utils.SafeCall(_G.C_Container.UseContainerItem, bag, slot, nil, bt.Account, false)
-                        moved = moved + 1
+                    local itemID = GetBagSlotItemID(bag, slot, nil, loc)
+                    if not (favs and itemID and favs[itemID]) then
+                        local isWar = _G.C_Item.IsBoundToAccountUntilEquip and _G.C_Item.IsBoundToAccountUntilEquip(loc)
+                        local allowed = _G.C_Bank.IsItemAllowedInBankType and _G.C_Bank.IsItemAllowedInBankType(bt.Account, loc)
+                        local isRefund = _G.C_Item.CanBeRefunded and _G.C_Item.CanBeRefunded(loc)
+                        if isWar and allowed and ((not skipRefundableOnly) or (not isRefund)) then
+                            ns.Utils.SafeCall(_G.C_Container.UseContainerItem, bag, slot, nil, bt.Account, false)
+                            moved = moved + 1
+                        end
                     end
                 end
             end
@@ -1676,10 +1780,140 @@ function BankMod:DepositWarbankItems(ignoreRefundable, skipRefundableOnly)
     return moved
 end
 
-function BankMod:AutoDepositActiveBank()
+local function CanInteractWithBankType(self, expectedBankType)
+    if (self.IsEnabled and not self:IsEnabled()) or (self.db and self.db.enabled == false) then return false end
+    if not self.isBankOpen or self.isGuildBankOpen then return false end
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return false end
+    if expectedBankType ~= nil and self:GetActiveBankType() ~= expectedBankType then return false end
+    if (_G.MerchantFrame and _G.MerchantFrame.IsShown and _G.MerchantFrame:IsShown())
+        or (_G.MailFrame and _G.MailFrame.IsShown and _G.MailFrame:IsShown())
+        or (_G.TradeFrame and _G.TradeFrame.IsShown and _G.TradeFrame:IsShown())
+        or (_G.AuctionHouseFrame and _G.AuctionHouseFrame.IsShown and _G.AuctionHouseFrame:IsShown())
+        or (_G.AuctionFrame and _G.AuctionFrame.IsShown and _G.AuctionFrame:IsShown()) then
+        return false
+    end
+    return true
+end
+
+function BankMod:ShouldDepositBagClickToWarbank()
+    local bt = _G.Enum and _G.Enum.BankType
+    if not (bt and bt.Account ~= nil) then return false end
+    return CanInteractWithBankType(self, bt.Account)
+end
+
+function BankMod:DepositSingleBagItemToWarbank(bag, slot, ignoreRefundable, expectedGUID)
+    if bag == nil or slot == nil then return false end
+    if not self:ShouldDepositBagClickToWarbank() then return false end
+    local bt = _G.Enum and _G.Enum.BankType
+    if not (_G.C_Container and _G.C_Container.UseContainerItem and bt and bt.Account ~= nil) then
+        return false
+    end
+    if _G.ItemLocation and _G.C_Item and _G.C_Item.DoesItemExist then
+        local loc = _G.ItemLocation:CreateFromBagAndSlot(bag, slot)
+        if not (loc and _G.C_Item.DoesItemExist(loc)) then
+            return false
+        end
+        if expectedGUID ~= nil and _G.C_Item.GetItemGUID and _G.C_Item.GetItemGUID(loc) ~= expectedGUID then
+            return false
+        end
+        if not ignoreRefundable and _G.C_Item.CanBeRefunded and _G.C_Item.CanBeRefunded(loc) then
+            local allowed = true
+            if _G.C_Bank and _G.C_Bank.IsItemAllowedInBankType then
+                allowed = _G.C_Bank.IsItemAllowedInBankType(bt.Account, loc) == true
+            end
+            if allowed then
+                local itemGUID = _G.C_Item.GetItemGUID and _G.C_Item.GetItemGUID(loc) or nil
+                if _G.StaticPopup_Show then
+                    _G.StaticPopup_Show("ROITHI_CONFIRM_WARBANK_DEPOSIT_REFUNDABLE", nil, nil, { bag = bag, slot = slot, guid = itemGUID })
+                end
+                return false
+            end
+        end
+    end
+    ns.Utils.SafeCall(_G.C_Container.UseContainerItem, bag, slot, nil, bt.Account, false)
+    return true
+end
+
+function BankMod:HasFavoritedAutoDepositCandidate(bankType)
+    if not self:ShouldIgnoreFavoritesOnAutoDeposit() then return false end
+    local favs = Shared.GetSharedFavorites(self)
+    if not (favs and next(favs)) then return false end
+    if not (_G.C_Container and _G.C_Container.GetContainerItemInfo and _G.ItemLocation and _G.C_Item and _G.C_Item.DoesItemExist) then
+        return false
+    end
+    local tabs = self:GetBankTabs(bankType)
+    local includeReagents = IsAutoDepositReagentsEnabled()
+    local maxBag = _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS or _G.NUM_BAG_SLOTS or 4
+    for bag = 0, maxBag do
+        local num = self:GetNumContainerSlots(bag)
+        for slot = 1, num do
+            local info = _G.C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID and favs[info.itemID] then
+                local loc = _G.ItemLocation:CreateFromBagAndSlot(bag, slot)
+                if loc and _G.C_Item.DoesItemExist(loc) and self:IsBagItemEligibleForAutoDeposit(bankType, bag, slot, info, loc, tabs, includeReagents) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local depositScratchBags = {}
+local depositScratchSlots = {}
+
+function BankMod:AutoDepositFiltered(bankType, ignoreRefundable)
+    if bankType == nil or not CanInteractWithBankType(self, bankType) then return 0 end
+    if not (_G.C_Container and _G.C_Container.UseContainerItem and _G.C_Container.GetContainerItemInfo and _G.ItemLocation and _G.C_Item and _G.C_Item.DoesItemExist) then
+        return 0
+    end
+    local favs = self:ShouldIgnoreFavoritesOnAutoDeposit() and Shared.GetSharedFavorites(self) or nil
+    local tabs = self:GetBankTabs(bankType)
+    local includeReagents = IsAutoDepositReagentsEnabled()
+    local bt = _G.Enum and _G.Enum.BankType
+    local isAccount = bt and (bankType == bt.Account)
+    local maxBag = _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS or _G.NUM_BAG_SLOTS or 4
+    local checkRefundable = isAccount and not ignoreRefundable and _G.C_Item.CanBeRefunded ~= nil
+
+    local candidateCount = 0
+    for bag = 0, maxBag do
+        local num = self:GetNumContainerSlots(bag)
+        for slot = 1, num do
+            local info = _G.C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID and not (favs and favs[info.itemID]) then
+                local loc = _G.ItemLocation:CreateFromBagAndSlot(bag, slot)
+                if loc and _G.C_Item.DoesItemExist(loc) and self:IsBagItemEligibleForAutoDeposit(bankType, bag, slot, info, loc, tabs, includeReagents) then
+                    if checkRefundable and _G.C_Item.CanBeRefunded(loc) then
+                        if _G.StaticPopup_Show then
+                            _G.StaticPopup_Show("ROITHI_CONFIRM_WARBANK_DEPOSIT_REFUNDABLE", nil, nil, { mode = "autodeposit", bankType = bankType })
+                        end
+                        return 0
+                    end
+                    candidateCount = candidateCount + 1
+                    depositScratchBags[candidateCount] = bag
+                    depositScratchSlots[candidateCount] = slot
+                end
+            end
+        end
+    end
+
+    for idx = 1, candidateCount do
+        ns.Utils.SafeCall(_G.C_Container.UseContainerItem, depositScratchBags[idx], depositScratchSlots[idx], nil, bankType, false)
+        depositScratchBags[idx] = nil
+        depositScratchSlots[idx] = nil
+    end
+    return candidateCount
+end
+
+function BankMod:AutoDepositActiveBank(ignoreRefundable)
     local bankType = self:GetActiveBankType()
+    if not CanInteractWithBankType(self, bankType) then return end
     if _G.C_Bank and _G.C_Bank.DoesBankTypeSupportAutoDeposit and _G.C_Bank.DoesBankTypeSupportAutoDeposit(bankType) then
-        ns.Utils.SafeCall(_G.C_Bank.AutoDepositItemsIntoBank, bankType)
+        if self:HasFavoritedAutoDepositCandidate(bankType) then
+            self:AutoDepositFiltered(bankType, ignoreRefundable)
+        else
+            ns.Utils.SafeCall(_G.C_Bank.AutoDepositItemsIntoBank, bankType)
+        end
     elseif _G.DepositReagentBank then
         ns.Utils.SafeCall(_G.DepositReagentBank)
     end
@@ -2148,11 +2382,7 @@ function BankMod:OpenBank(preferredBankType)
     if bt and activeType == bt.Account and self.db.autoDepositWarboundOnOpen == true then
         self:DepositWarbankItems(false, true)
     elseif ((not bt) or activeType == bt.Character) and self.db.autoDepositReagentsOnOpen == true then
-        if _G.C_Bank and _G.C_Bank.DoesBankTypeSupportAutoDeposit and _G.C_Bank.DoesBankTypeSupportAutoDeposit(activeType) then
-            ns.Utils.SafeCall(_G.C_Bank.AutoDepositItemsIntoBank, activeType)
-        elseif _G.DepositReagentBank then
-            ns.Utils.SafeCall(_G.DepositReagentBank)
-        end
+        self:AutoDepositActiveBank()
     end
 
     if self.db.autoOpenBags ~= false then
