@@ -722,6 +722,7 @@ function BankMod:CreateBankTabStrip()
     self.tabStrip = bar
 
     local charBtn = Shared.CreateFlatButton(bar, 88, 22, L["Personal Bank"] or "Personal Bank", self, 11)
+    Shared.FitFlatButtonWidth(charBtn, 88, 16)
     charBtn:SetPoint("LEFT", bar, "LEFT", 0, 0)
     charBtn:SetScript("OnClick", function()
         local bt = _G.Enum and _G.Enum.BankType
@@ -730,6 +731,7 @@ function BankMod:CreateBankTabStrip()
     self.charBankBtn = charBtn
 
     local warBtn = Shared.CreateFlatButton(bar, 68, 22, L["Warbank"] or "Warbank", self, 11)
+    Shared.FitFlatButtonWidth(warBtn, 68, 16)
     warBtn:SetPoint("LEFT", charBtn, "RIGHT", 4, 0)
     warBtn:SetScript("OnClick", function()
         local bt = _G.Enum and _G.Enum.BankType
@@ -1303,6 +1305,10 @@ function BankMod:UpdateBankTabStrip(tabs)
     local hasWar = self:HasWarbankSupport()
     self.charBankBtn:SetShown(hasWar)
     self.warbankBtn:SetShown(hasWar)
+    if hasWar then
+        Shared.FitFlatButtonWidth(self.charBankBtn, 88, 16)
+        Shared.FitFlatButtonWidth(self.warbankBtn, 68, 16)
+    end
     local anchorTarget = hasWar and self.warbankBtn or nil
     local activeType = self:GetActiveBankType()
     local bt = _G.Enum and _G.Enum.BankType
@@ -1333,6 +1339,7 @@ function BankMod:UpdateBankTabStrip(tabs)
         allBtn.countBadge:Hide()
         allBtn.label:Show()
         allBtn.label:SetText(L["All Tabs"] or "All")
+        Shared.FitFlatButtonWidth(allBtn, 44, 16)
         allBtn:SetScript("OnClick", function()
             self.activeTabID = "ALL"
             self:RefreshBankGrid()
@@ -1522,32 +1529,132 @@ function BankMod:CreateBankSubFilterBar()
     self.subFilterBar = sub
 end
 
+local rowReqWidths = {}
+
+local function MeasureTextWidth(fontString, fallbackText)
+    local w = 0
+    if fontString then
+        if fontString.GetUnboundedStringWidth then
+            w = fontString:GetUnboundedStringWidth() or 0
+        elseif fontString.GetStringWidth then
+            w = fontString:GetStringWidth() or 0
+        end
+    end
+    if w <= 0 then
+        local txt = fallbackText or (fontString and fontString.GetText and fontString:GetText()) or ""
+        txt = tostring(txt):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        w = #txt * 7
+    end
+    return math.ceil(w)
+end
+
+local function LayoutFlatButtonRows(bar, buttons, count, availW, btnH, gap, minW)
+    if count <= 0 then
+        bar:SetHeight(1)
+        return 0
+    end
+    local totalReqW = 0
+    local maxReqW = minW
+    for i = 1, count do
+        local btn = buttons[i]
+        local req = math.min(availW, math.max(minW, MeasureTextWidth(btn and btn.label) + 14))
+        rowReqWidths[i] = req
+        totalReqW = totalReqW + req
+        if req > maxReqW then maxReqW = req end
+    end
+    totalReqW = totalReqW + math.max(0, count - 1) * gap
+
+    local numRows = 1
+    local perRow = count
+    if totalReqW > availW then
+        numRows = count
+        perRow = 1
+        for candidateRows = 2, count do
+            local candidatePerRow = math.ceil(count / candidateRows)
+            local fitsAll = true
+            for r = 0, candidateRows - 1 do
+                local s = r * candidatePerRow + 1
+                local e = math.min(count, s + candidatePerRow - 1)
+                if s <= e then
+                    local rowSum = math.max(0, e - s) * gap
+                    for idx = s, e do
+                        rowSum = rowSum + rowReqWidths[idx]
+                    end
+                    if rowSum > availW then
+                        fitsAll = false
+                        break
+                    end
+                end
+            end
+            if fitsAll then
+                numRows = candidateRows
+                perRow = candidatePerRow
+                break
+            end
+        end
+    end
+
+    local useUniform = (maxReqW * perRow + math.max(0, perRow - 1) * gap) <= availW
+    local uniformW = useUniform and math.floor((availW - math.max(0, perRow - 1) * gap) / perRow) or nil
+
+    for r = 0, numRows - 1 do
+        local startIdx = r * perRow + 1
+        local endIdx = math.min(count, startIdx + perRow - 1)
+        if startIdx <= endIdx then
+            local rowCount = endIdx - startIdx + 1
+            local y = -(2 + r * (btnH + gap))
+            if useUniform then
+                for idx = startIdx, endIdx do
+                    local btn = buttons[idx]
+                    btn:ClearAllPoints()
+                    btn:SetSize(uniformW, btnH)
+                    btn:SetPoint("TOPLEFT", bar, "TOPLEFT", (idx - startIdx) * (uniformW + gap), y)
+                end
+            else
+                local rowReqSum = math.max(0, rowCount - 1) * gap
+                for idx = startIdx, endIdx do
+                    rowReqSum = rowReqSum + rowReqWidths[idx]
+                end
+                local extra = math.max(0, availW - rowReqSum)
+                local baseAdd = math.floor(extra / rowCount)
+                local rem = extra % rowCount
+                local x = 0
+                for idx = startIdx, endIdx do
+                    local offset = idx - startIdx
+                    local w = rowReqWidths[idx] + baseAdd + ((offset < rem) and 1 or 0)
+                    local btn = buttons[idx]
+                    btn:ClearAllPoints()
+                    btn:SetSize(w, btnH)
+                    btn:SetPoint("TOPLEFT", bar, "TOPLEFT", x, y)
+                    x = x + w + gap
+                end
+            end
+        end
+    end
+
+    for i = 1, count do rowReqWidths[i] = nil end
+    local barH = numRows * btnH + math.max(0, numRows - 1) * gap + 4
+    bar:SetHeight(barH)
+    return barH
+end
+
 function BankMod:UpdateBankCategoryBar(frameW)
-    if not self.catBar then return end
+    if not self.catBar then return 0 end
     local showCats = (self.db.showCategories ~= false)
     self.catBar:SetShown(showCats)
     if not showCats then
         self.catBar:SetHeight(1)
-        return
+        return 4
     end
-    self.catBar:SetHeight(24)
     local cats = self:GetOrderedBankCategories()
-    local availW = math.max(300, (frameW or 520) - 16)
+    local availW = math.max(300, (frameW or 540) - 12)
     local count = #cats
-    local btnW = math.max(40, math.floor((availW - (count - 1) * 3) / count))
     for idx, cat in ipairs(cats) do
         local btn = self.categoryButtons[idx]
         if not btn then
-            btn = Shared.CreateFlatButton(self.catBar, btnW, 20, cat.name, self, 11)
+            btn = Shared.CreateFlatButton(self.catBar, 60, 20, cat.name, self, 11)
             self.categoryButtons[idx] = btn
         end
-        btn:ClearAllPoints()
-        if idx == 1 then
-            btn:SetPoint("LEFT", self.catBar, "LEFT", 0, 0)
-        else
-            btn:SetPoint("LEFT", self.categoryButtons[idx - 1], "RIGHT", 3, 0)
-        end
-        btn:SetWidth(btnW)
         btn.catId = cat.id
         btn.label:SetText(cat.name)
         btn:SetScript("OnClick", function()
@@ -1564,6 +1671,8 @@ function BankMod:UpdateBankCategoryBar(frameW)
     for idx = count + 1, #self.categoryButtons do
         self.categoryButtons[idx]:Hide()
     end
+    local barH = LayoutFlatButtonRows(self.catBar, self.categoryButtons, count, availW, 20, 3, 40)
+    return barH + 4
 end
 
 function BankMod:UpdateBankSubFilterBar(frameW)
@@ -1592,22 +1701,14 @@ function BankMod:UpdateBankSubFilterBar(frameW)
         if activeCat == "GEAR" then self.activeGearSubFilter = "ALL" else self.activeReagentSubFilter = "ALL" end
     end
     self.subFilterBar:Show()
-    local availW = math.max(300, (frameW or 520) - 16)
+    local availW = math.max(300, (frameW or 540) - 12)
     local count = #defs
-    local btnW = math.max(46, math.min(92, math.floor((availW - (count - 1) * 3) / count)))
     for idx, sf in ipairs(defs) do
         local btn = self.subFilterButtons[idx]
         if not btn then
-            btn = Shared.CreateFlatButton(self.subFilterBar, btnW, 18, L[sf.shortKey] or sf.shortKey, self, 10)
+            btn = Shared.CreateFlatButton(self.subFilterBar, 60, 18, L[sf.shortKey] or sf.shortKey, self, 10)
             self.subFilterButtons[idx] = btn
         end
-        btn:ClearAllPoints()
-        if idx == 1 then
-            btn:SetPoint("LEFT", self.subFilterBar, "LEFT", 0, 0)
-        else
-            btn:SetPoint("LEFT", self.subFilterButtons[idx - 1], "RIGHT", 3, 0)
-        end
-        btn:SetWidth(btnW)
         btn.label:SetText(L[sf.shortKey] or sf.shortKey)
         btn:SetScript("OnClick", function()
             if activeCat == "GEAR" then
@@ -1627,7 +1728,8 @@ function BankMod:UpdateBankSubFilterBar(frameW)
     for idx = count + 1, #self.subFilterButtons do
         self.subFilterButtons[idx]:Hide()
     end
-    return 24
+    local barH = LayoutFlatButtonRows(self.subFilterBar, self.subFilterButtons, count, availW, 18, 3, 40)
+    return barH + 2
 end
 
 local function GetBagSlotItemID(bag, slot, info, loc)
@@ -1932,6 +2034,7 @@ function BankMod:CreateBankFooter()
     self.moneyText = moneyText
 
     local depMoneyBtn = Shared.CreateFlatButton(footer, 56, 20, L["Deposit"] or "Deposit", self, 10)
+    Shared.FitFlatButtonWidth(depMoneyBtn, 56, 16)
     depMoneyBtn:SetPoint("LEFT", moneyText, "RIGHT", 6, 0)
     depMoneyBtn:SetScript("OnClick", function()
         if _G.StaticPopup_Show then
@@ -1941,6 +2044,7 @@ function BankMod:CreateBankFooter()
     self.depositMoneyBtn = depMoneyBtn
 
     local wdMoneyBtn = Shared.CreateFlatButton(footer, 60, 20, L["Withdraw"] or "Withdraw", self, 10)
+    Shared.FitFlatButtonWidth(wdMoneyBtn, 60, 16)
     wdMoneyBtn:SetPoint("LEFT", depMoneyBtn, "RIGHT", 4, 0)
     wdMoneyBtn:SetScript("OnClick", function()
         if _G.StaticPopup_Show then
@@ -2006,14 +2110,16 @@ function BankMod:SortActiveBank()
     end
 end
 
-function BankMod:UpdateBankFooter()
-    if not self.footerBar then return end
+function BankMod:UpdateBankFooter(frameW)
+    if not self.footerBar then return 34 end
     local bankType = self:GetActiveBankType()
     local bt = _G.Enum and _G.Enum.BankType
     local supportsMoney = _G.C_Bank and _G.C_Bank.DoesBankTypeSupportMoneyTransfer and _G.C_Bank.DoesBankTypeSupportMoneyTransfer(bankType)
     if supportsMoney and _G.C_Bank.FetchDepositedMoney then
         local copper = _G.C_Bank.FetchDepositedMoney(bankType) or 0
         self.moneyText:SetText(Shared.FormatCopper(copper))
+        Shared.FitFlatButtonWidth(self.depositMoneyBtn, 56, 16)
+        Shared.FitFlatButtonWidth(self.withdrawMoneyBtn, 60, 16)
         self.depositMoneyBtn:Show()
         self.withdrawMoneyBtn:Show()
     else
@@ -2023,6 +2129,7 @@ function BankMod:UpdateBankFooter()
         self.withdrawMoneyBtn:Hide()
     end
 
+    Shared.FitFlatButtonWidth(self.sortBtn, 56, 16)
     local supportsAuto = _G.C_Bank and _G.C_Bank.DoesBankTypeSupportAutoDeposit and _G.C_Bank.DoesBankTypeSupportAutoDeposit(bankType)
     local hasLegacyReagent = (not _G.C_Bank) and (_G.IsReagentBankUnlocked and _G.IsReagentBankUnlocked())
     local isWar = bt and (bankType == bt.Account)
@@ -2038,13 +2145,73 @@ function BankMod:UpdateBankFooter()
     self.warboundDepositBtn:SetShown(showWarboundBtn)
     if showWarboundBtn then
         Shared.FitFlatButtonWidth(self.warboundDepositBtn, 132, 16)
-        self.warboundDepositBtn:ClearAllPoints()
-        if self.autoDepositBtn:IsShown() then
-            self.warboundDepositBtn:SetPoint("RIGHT", self.autoDepositBtn, "LEFT", -6, 0)
-        else
-            self.warboundDepositBtn:SetPoint("RIGHT", self.sortBtn, "LEFT", -6, 0)
-        end
     end
+
+    local moneyW = MeasureTextWidth(self.moneyText)
+    local leftW = 2 + moneyW
+    if self.depositMoneyBtn:IsShown() then
+        leftW = leftW + 6 + (self.depositMoneyBtn:GetWidth() or 56)
+    end
+    if self.withdrawMoneyBtn:IsShown() then
+        leftW = leftW + 4 + (self.withdrawMoneyBtn:GetWidth() or 60)
+    end
+
+    local freeW = MeasureTextWidth(self.freeText)
+    local rightW = 2 + freeW + 8 + (self.sortBtn:GetWidth() or 56)
+    if self.autoDepositBtn:IsShown() then
+        rightW = rightW + 6 + (self.autoDepositBtn:GetWidth() or 128)
+    end
+    if self.warboundDepositBtn:IsShown() then
+        rightW = rightW + 6 + (self.warboundDepositBtn:GetWidth() or 132)
+    end
+
+    local availW = math.max(300, (frameW or (self.mainFrame and self.mainFrame:GetWidth()) or 540) - 12)
+    local useTwoRows = (leftW + 12 + rightW) > availW
+    local prevTwoRow = self.footerIsTwoRow
+    if frameW == nil and prevTwoRow ~= nil and prevTwoRow ~= useTwoRows and _G.InCombatLockdown and _G.InCombatLockdown() then
+        useTwoRows = prevTwoRow
+        self.pendingBankUpdate = true
+    end
+    self.footerIsTwoRow = useTwoRows
+
+    self.moneyText:ClearAllPoints()
+    self.depositMoneyBtn:ClearAllPoints()
+    self.withdrawMoneyBtn:ClearAllPoints()
+    self.freeText:ClearAllPoints()
+    self.sortBtn:ClearAllPoints()
+    self.autoDepositBtn:ClearAllPoints()
+    self.warboundDepositBtn:ClearAllPoints()
+
+    if useTwoRows then
+        self.footerBar:SetHeight(48)
+        self.sortBtn:SetPoint("TOPRIGHT", self.footerBar, "TOPRIGHT", 0, -2)
+        local rightAnchor = self.sortBtn
+        if self.autoDepositBtn:IsShown() then
+            self.autoDepositBtn:SetPoint("RIGHT", rightAnchor, "LEFT", -6, 0)
+            rightAnchor = self.autoDepositBtn
+        end
+        if self.warboundDepositBtn:IsShown() then
+            self.warboundDepositBtn:SetPoint("RIGHT", rightAnchor, "LEFT", -6, 0)
+        end
+        self.moneyText:SetPoint("LEFT", self.footerBar, "BOTTOMLEFT", 2, 11)
+        self.depositMoneyBtn:SetPoint("LEFT", self.moneyText, "RIGHT", 6, 0)
+        self.withdrawMoneyBtn:SetPoint("LEFT", self.depositMoneyBtn, "RIGHT", 4, 0)
+        self.freeText:SetPoint("RIGHT", self.footerBar, "BOTTOMRIGHT", -2, 11)
+    else
+        self.footerBar:SetHeight(24)
+        self.moneyText:SetPoint("LEFT", self.footerBar, "LEFT", 2, 0)
+        self.depositMoneyBtn:SetPoint("LEFT", self.moneyText, "RIGHT", 6, 0)
+        self.withdrawMoneyBtn:SetPoint("LEFT", self.depositMoneyBtn, "RIGHT", 4, 0)
+        self.freeText:SetPoint("RIGHT", self.footerBar, "RIGHT", -2, 0)
+        self.sortBtn:SetPoint("RIGHT", self.freeText, "LEFT", -8, 0)
+        self.autoDepositBtn:SetPoint("RIGHT", self.sortBtn, "LEFT", -6, 0)
+        self.warboundDepositBtn:SetPoint("RIGHT", self.autoDepositBtn:IsShown() and self.autoDepositBtn or self.sortBtn, "LEFT", -6, 0)
+    end
+
+    if frameW == nil and prevTwoRow ~= nil and prevTwoRow ~= useTwoRows and self.isBankOpen then
+        self:RefreshBankWindow()
+    end
+    return useTwoRows and 58 or 34
 end
 
 function BankMod:GetBankSlotItemData(bag, slot)
@@ -2268,7 +2435,6 @@ function BankMod:RefreshBankGrid()
     self:EnsureValidActiveTab(tabs)
     local entries, freeSlots, totalSlots = self:CollectDisplayEntries(tabs)
     self:UpdateBankTabStrip(tabs)
-    self:UpdateBankFooter()
 
     if self.freeText then
         self.freeText:SetText(string.format("%d / %d %s", freeSlots, totalSlots, L["Free"] or "Free"))
@@ -2279,12 +2445,11 @@ function BankMod:RefreshBankGrid()
     local spacing = self.db.spacing or 2
     local gridW = cols * slotSize + (cols - 1) * spacing
     local frameW = math.max(540, gridW + 16)
-    self:UpdateBankCategoryBar(frameW)
+    local catH = self:UpdateBankCategoryBar(frameW)
     local subH = self:UpdateBankSubFilterBar(frameW)
+    local footerH = self:UpdateBankFooter(frameW)
 
-    local catH = (self.db.showCategories ~= false) and 28 or 4
     local headerH = 6 + 26 + 4 + 24 + catH + subH + 6
-    local footerH = 34
     local isRetailEmpty = self:IsRetailTabbedBank() and (#tabs == 0)
 
     local entryCount = #entries
@@ -2307,6 +2472,7 @@ function BankMod:RefreshBankGrid()
             local labelText = L["Purchase Bank Tab"] or "Purchase Bank Tab"
             if cost > 0 then labelText = labelText .. " (" .. Shared.FormatCopper(cost) .. ")" end
             self.emptyPurchaseBtn.label:SetText(labelText)
+            Shared.FitFlatButtonWidth(self.emptyPurchaseBtn, 210, 24)
             self.emptyPurchaseBtn:SetEnabled(canBuy == true)
         end
     end
@@ -2537,18 +2703,33 @@ function BankMod:UpdateTypography()
     if self.searchPlaceholder then Shared.ApplyFont(self, self.searchPlaceholder, 12, "searchFontSize", "") end
     if self.moneyText then Shared.ApplyFont(self, self.moneyText, 12, "goldFontSize", "OUTLINE") end
     if self.freeText then Shared.ApplyFont(self, self.freeText, 12, "freeSlotsFontSize", "OUTLINE") end
-    if self.charBankBtn and self.charBankBtn.label then Shared.ApplyFont(self, self.charBankBtn.label, 11, "categoryFontSize", "OUTLINE") end
-    if self.warbankBtn and self.warbankBtn.label then Shared.ApplyFont(self, self.warbankBtn.label, 11, "categoryFontSize", "OUTLINE") end
+    if self.charBankBtn and self.charBankBtn.label then
+        Shared.ApplyFont(self, self.charBankBtn.label, 11, "categoryFontSize", "OUTLINE")
+        Shared.FitFlatButtonWidth(self.charBankBtn, 88, 16)
+    end
+    if self.warbankBtn and self.warbankBtn.label then
+        Shared.ApplyFont(self, self.warbankBtn.label, 11, "categoryFontSize", "OUTLINE")
+        Shared.FitFlatButtonWidth(self.warbankBtn, 68, 16)
+    end
     if self.buyTabBtn and self.buyTabBtn.label then Shared.ApplyFont(self, self.buyTabBtn.label, 12, "categoryFontSize", "OUTLINE") end
-    if self.emptyPurchaseBtn and self.emptyPurchaseBtn.label then Shared.ApplyFont(self, self.emptyPurchaseBtn.label, 12, "categoryFontSize", "OUTLINE") end
+    if self.emptyPurchaseBtn and self.emptyPurchaseBtn.label then
+        Shared.ApplyFont(self, self.emptyPurchaseBtn.label, 12, "categoryFontSize", "OUTLINE")
+        Shared.FitFlatButtonWidth(self.emptyPurchaseBtn, 210, 24)
+    end
     if self.bankTabButtons then
         for _, btn in ipairs(self.bankTabButtons) do
             if btn.label then Shared.ApplyFont(self, btn.label, 11, "categoryFontSize", "OUTLINE") end
             if btn.countBadge then Shared.ApplyFont(self, btn.countBadge, 9, nil, "OUTLINE") end
         end
     end
-    if self.depositMoneyBtn and self.depositMoneyBtn.label then Shared.ApplyFont(self, self.depositMoneyBtn.label, 10, "categoryFontSize", "OUTLINE") end
-    if self.withdrawMoneyBtn and self.withdrawMoneyBtn.label then Shared.ApplyFont(self, self.withdrawMoneyBtn.label, 10, "categoryFontSize", "OUTLINE") end
+    if self.depositMoneyBtn and self.depositMoneyBtn.label then
+        Shared.ApplyFont(self, self.depositMoneyBtn.label, 10, "categoryFontSize", "OUTLINE")
+        Shared.FitFlatButtonWidth(self.depositMoneyBtn, 56, 16)
+    end
+    if self.withdrawMoneyBtn and self.withdrawMoneyBtn.label then
+        Shared.ApplyFont(self, self.withdrawMoneyBtn.label, 10, "categoryFontSize", "OUTLINE")
+        Shared.FitFlatButtonWidth(self.withdrawMoneyBtn, 60, 16)
+    end
     if self.warboundDepositBtn and self.warboundDepositBtn.label then
         Shared.ApplyFont(self, self.warboundDepositBtn.label, 10, "categoryFontSize", "OUTLINE")
         Shared.FitFlatButtonWidth(self.warboundDepositBtn, 132, 16)
@@ -2575,6 +2756,9 @@ function BankMod:UpdateTypography()
         for _, slot in ipairs(self.bankSlots) do
             Shared.UpdateSlotBadgeGeometry(self, slot)
         end
+    end
+    if self.isBankOpen then
+        self:RefreshBankWindow()
     end
     if self.UpdateGuildBankTypography then
         self:UpdateGuildBankTypography()
